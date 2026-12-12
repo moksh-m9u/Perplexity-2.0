@@ -48,7 +48,7 @@ SEARCH_INCLUDE_RAW_CONTENT = False
 # Qdrant connection (keep these in .env for security)
 QDRANT_URL = os.getenv("QDRANT_URL")
 QDRANT_API_KEY = os.getenv("QDRANT_API_KEY")
-QDRANT_COLLECTION = os.getenv("QDRANT_COLLECTION", "agent_memory")
+QDRANT_COLLECTION = os.getenv("QDRANT_COLLECTION", "sift_memory")
 
 # Enable/disable long-term memory
 ENABLE_LONG_TERM_MEMORY = True
@@ -59,7 +59,7 @@ MEMORY_RETRIEVAL_K = 5
 # Maximum characters for memory context injection
 MEMORY_CONTEXT_MAX_CHARS = 1500
 
-# Embedding model for semantic search
+# Embedding model for semantic search (run with FastEmbed on ONNX Runtime, no PyTorch)
 EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 EMBEDDING_DIM = 384
 
@@ -80,8 +80,26 @@ MIN_FACT_LENGTH = 10
 # CORS CONFIGURATION
 # =============================================================================
 
-# Allowed origins (list of strings, or ["*"] for all)
-CORS_ORIGINS = ["*"]
+# Allowed origins, comma-separated in the ALLOWED_ORIGINS env var
+# (e.g. "https://sift.vercel.app,http://localhost:3000")
+CORS_ORIGINS = [
+    o.strip()
+    for o in os.getenv("ALLOWED_ORIGINS", "http://localhost:3000").split(",")
+    if o.strip()
+]
+# Optional regex for extra origins, e.g. Vercel preview deployments
+CORS_ORIGIN_REGEX = os.getenv("ALLOWED_ORIGIN_REGEX") or None
+
+# =============================================================================
+# ABUSE PROTECTION (the API spends Groq and Tavily credits)
+# =============================================================================
+
+# Longest user message accepted, in characters
+MAX_MESSAGE_CHARS = int(os.getenv("MAX_MESSAGE_CHARS", "2000"))
+
+# Requests allowed per client IP per window
+RATE_LIMIT_REQUESTS = int(os.getenv("RATE_LIMIT_REQUESTS", "10"))
+RATE_LIMIT_WINDOW_SECONDS = int(os.getenv("RATE_LIMIT_WINDOW_SECONDS", "60"))
 
 
 # =============================================================================

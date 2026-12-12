@@ -2,6 +2,7 @@ import React from 'react';
 import ReactMarkdown from 'react-markdown';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism';
+import type { Message, SearchInfo } from '@/types';
 
 const PremiumTypingAnimation = () => {
     return (
@@ -18,7 +19,7 @@ const PremiumTypingAnimation = () => {
     );
 };
 
-const SearchStages = ({ searchInfo }) => {
+const SearchStages = ({ searchInfo }: { searchInfo?: SearchInfo }) => {
     if (!searchInfo || !searchInfo.stages || searchInfo.stages.length === 0) return null;
 
     return (
@@ -66,14 +67,14 @@ const SearchStages = ({ searchInfo }) => {
                                 <div className="pl-2 space-y-1">
                                     <div className="flex flex-wrap gap-2">
                                         {Array.isArray(searchInfo.urls) ? (
-                                            searchInfo.urls.map((url, index) => (
+                                            searchInfo.urls.map((url: string, index: number) => (
                                                 <div key={index} className="bg-gray-100 text-xs px-3 py-1.5 rounded border border-gray-200 truncate max-w-[200px] transition-all duration-200 hover:bg-gray-50">
                                                     {typeof url === 'string' ? url : JSON.stringify(url).substring(0, 30)}
                                                 </div>
                                             ))
                                         ) : (
                                             <div className="bg-gray-100 text-xs px-3 py-1.5 rounded border border-gray-200 truncate max-w-[200px] transition-all duration-200 hover:bg-gray-50">
-                                                {typeof searchInfo.urls === 'string' ? searchInfo.urls.substring(0, 30) : JSON.stringify(searchInfo.urls).substring(0, 30)}
+                                                {String(searchInfo.urls).substring(0, 30)}
                                             </div>
                                         )}
                                     </div>
@@ -108,7 +109,7 @@ const SearchStages = ({ searchInfo }) => {
     );
 };
 
-const MessageArea = ({ messages }) => {
+const MessageArea = ({ messages }: { messages: Message[] }) => {
     return (
         <div className="flex-grow overflow-y-auto bg-[#FCFCF8] border-b border-gray-100" style={{ minHeight: 0 }}>
             <div className="max-w-4xl mx-auto p-6">

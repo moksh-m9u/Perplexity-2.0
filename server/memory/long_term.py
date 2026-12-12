@@ -47,12 +47,9 @@ def _get_embeddings():
     """Lazy initialization of embeddings model."""
     global _embeddings
     if _embeddings is None:
-        from langchain_huggingface import HuggingFaceEmbeddings
-        _embeddings = HuggingFaceEmbeddings(
-            model_name=EMBEDDING_MODEL,
-            model_kwargs={"device": "cpu"},
-            encode_kwargs={"normalize_embeddings": True},
-        )
+        # FastEmbed runs the model on ONNX Runtime: no PyTorch, small image, low RAM
+        from langchain_community.embeddings import FastEmbedEmbeddings
+        _embeddings = FastEmbedEmbeddings(model_name=EMBEDDING_MODEL)
     return _embeddings
 
 
@@ -105,6 +102,13 @@ def _get_vectorstore():
         )
         _initialized = True
     return _vectorstore
+
+
+def warm_up() -> None:
+    """Load the embedding model and connect to Qdrant at startup, not on the first chat."""
+    if ENABLE_LONG_TERM_MEMORY:
+        _get_embeddings().embed_query("warm up")
+        _get_vectorstore()
 
 
 def retrieve_memories(

@@ -9,6 +9,10 @@ from config import (
     GROQ_MODEL,
     LLM_TEMPERATURE,
     CORS_ORIGINS,
+    CORS_ORIGIN_REGEX,
+    MAX_MESSAGE_CHARS,
+    RATE_LIMIT_REQUESTS,
+    RATE_LIMIT_WINDOW_SECONDS,
     ENABLE_ENTITY_MEMORY,
     ENABLE_LONG_TERM_MEMORY,
     MAX_FACTS_PER_TURN,
@@ -22,15 +26,18 @@ from langgraph.graph import add_messages, StateGraph, END
 from langgraph.types import RunnableConfig
 from langchain_groq import ChatGroq
 from langchain_core.messages import HumanMessage, AIMessageChunk, ToolMessage, SystemMessage
-from fastapi import FastAPI, Query
+from fastapi import FastAPI, Query, Request
 from fastapi.responses import StreamingResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
+from contextlib import asynccontextmanager
+from collections import defaultdict, deque
 import json
+import time
 from uuid import uuid4
 
 # Import memory and tools modules
 from memory.entities import get_entity_context, update_entity_state, extract_entities
-from memory.long_term import retrieve_memories, save_memory, format_memories_for_context
+from memory.long_term import retrieve_memories, save_memory, format_memories_for_context, warm_up
 from tools.web_search import (
     capped_tavily_tool,
     reset_search_count,
@@ -56,8 +63,8 @@ async def model(state: State, config: RunnableConfig):
     """
     thread_id = config.get("configurable", {}).get("thread_id", "default")
     
-    # Reset search count at the start of each model invocation
-    reset_search_count(thread_id)
+    # The search counter is reset once per user turn in generate_chat_responses,
+    # not here: this node runs again after every search, which would reset the cap.
     capped_tavily_tool.set_thread_id(thread_id)
     
     # Limit message history to prevent context overflow
@@ -170,17 +177,71 @@ graph_builder.add_conditional_edges("model", tools_router, {"tool_node": "tool_n
 graph_builder.add_edge("tool_node", "model")
 graph = graph_builder.compile()  # No checkpointer - using entity memory instead
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Load the embedding model and connect to Qdrant before taking traffic.
+    # If Qdrant is unreachable, keep serving: long-term memory degrades to empty.
+    try:
+        warm_up()
+    except Exception as e:
+        print(f"[startup] Long-term memory warm-up failed: {e}")
+    yield
+
+
 # FastAPI app
-app = FastAPI(title="Agent Server", description="LangGraph Agent with Memory")
+app = FastAPI(title="Sift API", description="Web-search chat agent with memory", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=CORS_ORIGINS,
-    allow_credentials=True,
-    allow_methods=["*"],
+    allow_origin_regex=CORS_ORIGIN_REGEX,
+    allow_credentials=False,
+    allow_methods=["GET"],
     allow_headers=["*"],
-    expose_headers=["Content-Type"],
 )
+
+
+# Simple in-process rate limiter (one worker, so one shared dict is enough)
+_request_log: dict[str, deque] = defaultdict(deque)
+
+
+def _client_ip(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+def _allow_request(ip: str) -> bool:
+    now = time.monotonic()
+    log = _request_log[ip]
+    while log and now - log[0] > RATE_LIMIT_WINDOW_SECONDS:
+        log.popleft()
+    if len(log) >= RATE_LIMIT_REQUESTS:
+        return False
+    log.append(now)
+    return True
+
+
+def _sse(payload: dict) -> str:
+    return f"data: {json.dumps(payload)}\n\n"
+
+
+async def _single_message_stream(text: str):
+    """Send one message the client shows in the chat, then end the stream."""
+    yield _sse({"type": "content", "content": text})
+    yield _sse({"type": "end"})
+
+
+SSE_HEADERS = {
+    "Cache-Control": "no-cache",
+    "X-Accel-Buffering": "no",  # stop proxies from buffering the stream
+}
+
+
+@app.get("/health")
+async def health():
+    return {"status": "ok"}
 
 
 @app.get("/config")
@@ -191,9 +252,11 @@ async def get_config():
 
 async def generate_chat_responses(message: str, checkpoint_id: Optional[str] = None):
     is_new_conversation = checkpoint_id is None
+    thread_id = checkpoint_id or str(uuid4())
+    reset_search_count(thread_id)  # search cap applies per user turn
 
     if is_new_conversation:
-        new_checkpoint_id = str(uuid4())
+        new_checkpoint_id = thread_id
         config = {"configurable": {"thread_id": new_checkpoint_id}}
 
         events = graph.astream_events(
@@ -202,7 +265,7 @@ async def generate_chat_responses(message: str, checkpoint_id: Optional[str] = N
             config=config
         )
 
-        yield f"data: {{\"type\": \"checkpoint\", \"checkpoint_id\": \"{new_checkpoint_id}\"}}\n\n"
+        yield _sse({"type": "checkpoint", "checkpoint_id": new_checkpoint_id})
     else:
         config = {"configurable": {"thread_id": checkpoint_id}}
         events = graph.astream_events(
@@ -211,51 +274,59 @@ async def generate_chat_responses(message: str, checkpoint_id: Optional[str] = N
             config=config
         )
 
-    async for event in events:
-        event_type = event["event"]
+    try:
+        async for event in events:
+            event_type = event["event"]
 
-        if event_type == "on_chat_model_stream":
-            chunk = event["data"]["chunk"]
-            if isinstance(chunk, AIMessageChunk) and chunk.content:
-                chunk_content = chunk.content
-                safe_content = chunk_content.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
-                yield f"data: {{\"type\": \"content\", \"content\": \"{safe_content}\"}}\n\n"
+            if event_type == "on_chat_model_stream":
+                chunk = event["data"]["chunk"]
+                if isinstance(chunk, AIMessageChunk) and chunk.content:
+                    yield _sse({"type": "content", "content": chunk.content})
 
-        elif event_type == "on_chat_model_end":
-            tool_calls = event["data"]["output"].tool_calls if hasattr(event["data"]["output"], "tool_calls") else []
-            search_calls = [call for call in tool_calls if call["name"] == "tavily_search_results_json"]
+            elif event_type == "on_chat_model_end":
+                tool_calls = event["data"]["output"].tool_calls if hasattr(event["data"]["output"], "tool_calls") else []
+                search_calls = [call for call in tool_calls if call["name"] == "tavily_search_results_json"]
 
-            if search_calls:
-                search_query = search_calls[0]["args"].get("query", "")
-                safe_query = search_query.replace('"', '\\"').replace("'", "\\'").replace("\n", "\\n")
-                yield f"data: {{\"type\": \"search_start\", \"query\": \"{safe_query}\"}}\n\n"
+                if search_calls:
+                    search_query = search_calls[0]["args"].get("query", "")
+                    yield _sse({"type": "search_start", "query": search_query})
 
-        elif event_type == "on_tool_end" and event["name"] == "tavily_search_results_json":
-            output = event["data"]["output"]
-            urls = []
-            try:
-                if isinstance(output, str):
-                    parsed = json.loads(output)
-                    if isinstance(parsed, list):
-                        for item in parsed:
+            elif event_type == "on_tool_end" and event["name"] == "tavily_search_results_json":
+                output = event["data"]["output"]
+                urls = []
+                try:
+                    if isinstance(output, str):
+                        parsed = json.loads(output)
+                        if isinstance(parsed, list):
+                            for item in parsed:
+                                if isinstance(item, dict) and "url" in item:
+                                    urls.append(item["url"])
+                    elif isinstance(output, list):
+                        for item in output:
                             if isinstance(item, dict) and "url" in item:
                                 urls.append(item["url"])
-                elif isinstance(output, list):
-                    for item in output:
-                        if isinstance(item, dict) and "url" in item:
-                            urls.append(item["url"])
-            except json.JSONDecodeError:
-                pass
+                except json.JSONDecodeError:
+                    pass
 
-            urls_json = json.dumps(urls)
-            yield f"data: {{\"type\": \"search_results\", \"urls\": {urls_json}}}\n\n"
+                yield _sse({"type": "search_results", "urls": urls})
+    except Exception as e:
+        print(f"[chat] Error while generating a response: {e!r}")
+        yield _sse({"type": "content", "content": "\n\nSorry, something went wrong while answering. Please try again."})
 
-    yield f"data: {{\"type\": \"end\"}}\n\n"
+    yield _sse({"type": "end"})
 
 
 @app.get("/chat_stream/{message}")
-async def chat_stream(message: str, checkpoint_id: Optional[str] = Query(None)):
-    return StreamingResponse(
-        generate_chat_responses(message, checkpoint_id),
-        media_type="text/event-stream"
-    )
+async def chat_stream(request: Request, message: str, checkpoint_id: Optional[str] = Query(None)):
+    # EventSource can't read error bodies, so limits are reported as a chat message.
+    if len(message) > MAX_MESSAGE_CHARS:
+        stream = _single_message_stream(
+            f"Your message is too long ({len(message)} characters). The limit is {MAX_MESSAGE_CHARS}."
+        )
+    elif not _allow_request(_client_ip(request)):
+        stream = _single_message_stream(
+            "You're sending messages too quickly. Please wait a minute and try again."
+        )
+    else:
+        stream = generate_chat_responses(message, checkpoint_id)
+    return StreamingResponse(stream, media_type="text/event-stream", headers=SSE_HEADERS)

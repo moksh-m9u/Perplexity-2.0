@@ -6,8 +6,16 @@ Ask a question and Sift decides whether it needs the web. If it does, it searche
 
 *(This project was previously called Perplexity 2.0.)*
 
+| | |
+|---|---|
+| Live app | https://sift-steel.vercel.app |
+| API | https://sift-server.onrender.com (`/health`, `/docs`) |
+| Docker image | `docker pull mokshm9u/sift-server` |
+
+> The API runs on Render's free tier, which sleeps when idle: the first message after a quiet spell can take about a minute while it wakes up.
+
 <p align="left">
-  <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white">
+  <img src="https://img.shields.io/badge/Python-3.11-3776AB?style=flat-square&logo=python&logoColor=white">
   <img src="https://img.shields.io/badge/LangGraph-1C3C3C?style=flat-square&logo=langchain&logoColor=white">
   <img src="https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white">
   <img src="https://img.shields.io/badge/Qdrant-DC244C?style=flat-square">
@@ -79,6 +87,37 @@ The trade-off overall: prompts stay small however long the conversation gets, at
 
 `GET /config` returns the current model, search and memory settings.
 
+## Deployment
+
+```
+Browser ──> Vercel (Next.js) ──SSE──> Render (FastAPI in Docker) ──> Groq, Tavily, Qdrant Cloud
+```
+
+- **Frontend** on Vercel. The backend address is set at build time with `NEXT_PUBLIC_API_URL`.
+- **Backend** as a Docker image (`server/Dockerfile`, published as `mokshm9u/sift-server` for amd64 and arm64) running on Render.
+  - `python:3.11-slim`, pinned dependencies, runs as a non-root user, listens on `$PORT`.
+  - Embeddings run with **FastEmbed on ONNX Runtime instead of PyTorch**, which avoids pulling in PyTorch: the server uses about 340 MB of RAM at idle with the model loaded, inside Render's 512 MB free tier. The embedding model is downloaded at build time and loaded at startup, not on the first chat.
+  - **One worker**, because entity memory and the rate limiter live in process memory.
+- **Production settings** (environment variables on the server):
+
+| Variable | Purpose |
+|---|---|
+| `GROQ_API_KEY`, `TAVILY_API_KEY` | LLM and search |
+| `QDRANT_URL`, `QDRANT_API_KEY`, `QDRANT_COLLECTION` | Fact memory (default collection `sift_memory`) |
+| `ALLOWED_ORIGINS` | Comma-separated origins allowed by CORS, e.g. the Vercel URL |
+| `ALLOWED_ORIGIN_REGEX` | Optional, e.g. to allow Vercel preview deployments |
+| `RATE_LIMIT_REQUESTS`, `RATE_LIMIT_WINDOW_SECONDS` | Per-IP limit, default 10 messages a minute |
+| `MAX_MESSAGE_CHARS` | Longest accepted message, default 2,000 |
+
+- **Abuse protection.** The API spends Groq and Tavily credits, so it limits requests per IP and message length. Because `EventSource` can't read error responses, both limits (and any failure while answering) come back as a normal chat message the UI can show.
+- **Streaming.** Responses send `Cache-Control: no-cache` and `X-Accel-Buffering: no` so proxies pass tokens through as they arrive. `GET /health` is used by the platform's health check.
+
+**Run the published image:**
+
+```bash
+docker run -p 8000:8000 --env-file .env -e ALLOWED_ORIGINS=http://localhost:3000 mokshm9u/sift-server
+```
+
 ## Running it locally
 
 **Requirements:** Python 3.10+, Node.js 18+, and API keys for Groq and Tavily, plus a Qdrant instance (Qdrant Cloud's free tier works).
@@ -96,7 +135,7 @@ GROQ_API_KEY=...
 TAVILY_API_KEY=...
 QDRANT_URL=...
 QDRANT_API_KEY=...
-QDRANT_COLLECTION=agent_memory
+QDRANT_COLLECTION=sift_memory
 ```
 
 Start the backend, then the frontend in a second terminal:
@@ -109,7 +148,7 @@ cd server && uvicorn app:app --reload --port 8000
 cd client && npm install && npm run dev
 ```
 
-Open http://localhost:3000. The frontend expects the backend at `http://127.0.0.1:8000`.
+Open http://localhost:3000. The frontend uses `NEXT_PUBLIC_API_URL` if set, otherwise `http://127.0.0.1:8000`.
 
 ## Configuration
 
@@ -121,7 +160,7 @@ Everything is in [`server/config.py`](server/config.py):
 | `ENTITY_EXTRACTION_MODEL` | `openai/gpt-oss-120b` | Model for memory extraction (temperature 0) |
 | `LLM_TEMPERATURE` | `0.7` | Chat model temperature |
 | `MAX_SEARCH_RESULTS` | `15` | Results per search |
-| `MAX_SEARCH_CALLS_PER_TURN` | `3` | Search cap (see limitations) |
+| `MAX_SEARCH_CALLS_PER_TURN` | `3` | Searches allowed per user message |
 | `SEARCH_SNIPPET_MAX_CHARS` | `500` | Snippet length kept per result |
 | `MEMORY_RETRIEVAL_K` | `5` | Facts retrieved from Qdrant |
 | `MEMORY_CONTEXT_MAX_CHARS` | `1500` | Budget for retrieved facts in the prompt |
@@ -132,8 +171,9 @@ Everything is in [`server/config.py`](server/config.py):
 
 ```
 server/
-├── app.py              LangGraph agent, FastAPI app, SSE streaming
+├── app.py              LangGraph agent, FastAPI app, SSE streaming, rate limit
 ├── config.py           All settings
+├── Dockerfile          Production image
 ├── memory/
 │   ├── entities.py     Entity extraction and per-conversation state
 │   └── long_term.py    Qdrant fact memory (store, retrieve, format)
@@ -149,19 +189,17 @@ client/
 
 These are worth knowing before building on it:
 
-- **The search cap is per model step, not per turn.** The counter is reset at the start of every model step, so a turn that loops several times can search more than 3 times in total.
 - **Fact memory is scoped to one conversation.** Retrieval filters by conversation id, so facts are not shared across conversations or users.
-- **Entity memory lives in the server process.** It is lost on restart and not shared between multiple workers.
+- **Entity memory and the rate limiter live in the server process.** They are lost on restart (including when the free tier sleeps), and the server must run as one worker.
 - **The message travels in the URL** (`GET /chat_stream/{message}`), which limits its length and puts user text in server logs. A `POST` endpoint would be better.
 - **Extraction runs on every model step**, adding one LLM call each time.
-- **No evaluation yet.** Answer quality, search decisions and memory recall are untested. CORS is open (`*`) and nothing is Dockerized or deployed.
+- **No evaluation yet.** Answer quality, search decisions and memory recall are untested.
 
 ## Next steps
 
-- Count searches per turn rather than per step.
-- Move entity state to Redis or Postgres, and switch to a `POST` streaming endpoint.
+- Move entity state and rate limiting to Redis, so the server can scale past one worker, and switch to a `POST` streaming endpoint.
 - Add an evaluation set: questions with and without the need for search, judged on whether the agent searched, citation accuracy and answer correctness.
-- Add a Dockerfile and deploy.
+- Add tests and a GitHub Actions workflow that builds and pushes the image.
 
 ## License
 

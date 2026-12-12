@@ -5,20 +5,10 @@ import InputBar from '@/components/InputBar';
 import MessageArea from '@/components/MessageArea';
 import React, { useState } from 'react';
 
-interface SearchInfo {
-  stages: string[];
-  query: string;
-  urls: string[];
-}
+// Backend address, set at build time (Vercel env var). Falls back to a local server.
+const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
 
-interface Message {
-  id: number;
-  content: string;
-  isUser: boolean;
-  type: string;
-  isLoading?: boolean;
-  searchInfo?: SearchInfo;
-}
+import type { Message, SearchInfo } from '@/types';
 
 const Home = () => {
   const [messages, setMessages] = useState<Message[]>([
@@ -30,9 +20,9 @@ const Home = () => {
     }
   ]);
   const [currentMessage, setCurrentMessage] = useState("");
-  const [checkpointId, setCheckpointId] = useState(null);
+  const [checkpointId, setCheckpointId] = useState<string | null>(null);
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (currentMessage.trim()) {
       // First add the user message to the chat
@@ -71,7 +61,7 @@ const Home = () => {
         ]);
 
         // Create URL with checkpoint ID if it exists
-        let url = `http://127.0.0.1:8000/chat_stream/${encodeURIComponent(userInput)}`;
+        let url = `${API_URL}/chat_stream/${encodeURIComponent(userInput)}`;
         if (checkpointId) {
           url += `?checkpoint_id=${encodeURIComponent(checkpointId)}`;
         }
@@ -79,7 +69,7 @@ const Home = () => {
         // Connect to SSE endpoint using EventSource
         const eventSource = new EventSource(url);
         let streamedContent = "";
-        let searchData = null;
+        let searchData: SearchInfo | null = null;
         let hasReceivedContent = false;
 
         // Process incoming messages

@@ -1,8 +1,14 @@
-import { useState } from "react"
+import type React from "react"
 
-const InputBar = ({ currentMessage, setCurrentMessage, onSubmit }) => {
+interface InputBarProps {
+    currentMessage: string
+    setCurrentMessage: (value: string) => void
+    onSubmit: (e: React.FormEvent<HTMLFormElement>) => void
+}
 
-    const handleChange = (e) => {
+const InputBar = ({ currentMessage, setCurrentMessage, onSubmit }: InputBarProps) => {
+
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         setCurrentMessage(e.target.value)
     }
 
@@ -20,6 +26,7 @@ const InputBar = ({ currentMessage, setCurrentMessage, onSubmit }) => {
                 <input
                     type="text"
                     placeholder="Type a message"
+                    maxLength={2000}
                     value={currentMessage}
                     onChange={handleChange}
                     className="flex-grow px-4 py-2 bg-transparent focus:outline-none text-gray-700"
