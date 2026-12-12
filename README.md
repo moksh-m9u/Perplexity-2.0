@@ -18,7 +18,7 @@ Ask a question and Sift decides whether it needs the web. If it does, it searche
   <img src="https://img.shields.io/badge/Python-3.11-3776AB?style=flat-square&logo=python&logoColor=white">
   <img src="https://img.shields.io/badge/LangGraph-1C3C3C?style=flat-square&logo=langchain&logoColor=white">
   <img src="https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white">
-  <img src="https://img.shields.io/badge/Qdrant-DC244C?style=flat-square">
+  <img src="https://img.shields.io/badge/pgvector-336791?style=flat-square&logo=postgresql&logoColor=white">
   <img src="https://img.shields.io/badge/Groq-F55036?style=flat-square">
   <img src="https://img.shields.io/badge/Next.js-000000?style=flat-square&logo=nextdotjs&logoColor=white">
 </p>
@@ -46,7 +46,7 @@ flowchart LR
     end
 
     M <-- "read and update" --> EM[("Entity memory<br/>per conversation, in process")]
-    M <-- "store facts / retrieve top 5" --> LT[("Qdrant<br/>fact memory, MiniLM embeddings")]
+    M <-- "store facts / retrieve top 5" --> LT[("Postgres + pgvector<br/>fact memory, MiniLM embeddings")]
     T --> TV["Tavily web search"]
 ```
 
@@ -56,10 +56,10 @@ flowchart LR
 2. **model node** builds the prompt from:
    - the new message,
    - the conversation's **entity state** (preferences, projects, technologies, constraints, tasks, facts), as a system message,
-   - up to 5 **facts retrieved from Qdrant** for this conversation, most similar to the question first (capped at 1,500 characters).
+   - up to 5 **facts retrieved from Postgres (pgvector)** for this conversation, most similar to the question first (capped at 1,500 characters).
 3. The LLM (`openai/gpt-oss-120b` on Groq) either answers or calls `tavily_search_results_json`.
 4. **tools_router** sends tool calls to **tool_node**, which runs the search, trims the results and hands them back to the model. This loop repeats until the model answers without a tool call.
-5. After every model step, an extraction call turns the latest messages into JSON. New items are merged into the entity state, and up to 3 facts longer than 10 characters are embedded and saved to Qdrant.
+5. After every model step, an extraction call turns the latest messages into JSON. New items are merged into the entity state, and up to 3 facts longer than 10 characters are embedded and saved to Postgres.
 6. FastAPI converts LangGraph's event stream into SSE events for the UI.
 
 ### Why memory instead of chat history
@@ -69,7 +69,7 @@ The graph runs without a checkpointer: each request carries only the new message
 | | Entity memory | Fact memory |
 |---|---|---|
 | What | Structured state: preferences, projects, technologies, constraints, tasks, facts | Individual facts as text |
-| Where | Python dict in the server process | Qdrant collection (cosine, 384-dim `all-MiniLM-L6-v2`) |
+| Where | Python dict in the server process | Postgres table with a pgvector column (cosine, 384-dim `all-MiniLM-L6-v2`) |
 | How it's used | Always included, as a short summary | Retrieved by similarity to the current question, filtered by conversation id |
 | Trade-off | Cheap and always present, but lost on restart | Survives restarts and scales to long conversations, but only recalls what the extractor chose to save |
 
@@ -90,7 +90,7 @@ The trade-off overall: prompts stay small however long the conversation gets, at
 ## Deployment
 
 ```
-Browser ──> Vercel (Next.js) ──SSE──> Render (FastAPI in Docker) ──> Groq, Tavily, Qdrant Cloud
+Browser ──> Vercel (Next.js) ──SSE──> Render (FastAPI in Docker) ──> Groq, Tavily, Neon Postgres
 ```
 
 - **Frontend** on Vercel. The backend address is set at build time with `NEXT_PUBLIC_API_URL`.
@@ -103,7 +103,7 @@ Browser ──> Vercel (Next.js) ──SSE──> Render (FastAPI in Docker) ─
 | Variable | Purpose |
 |---|---|
 | `GROQ_API_KEY`, `TAVILY_API_KEY` | LLM and search |
-| `QDRANT_URL`, `QDRANT_API_KEY`, `QDRANT_COLLECTION` | Fact memory (default collection `sift_memory`) |
+| `DATABASE_URL` | Postgres connection string for fact memory (Neon). The table `sift_memories` is created on startup. Optional: without it Sift runs with in-session memory only |
 | `ALLOWED_ORIGINS` | Comma-separated origins allowed by CORS, e.g. the Vercel URL |
 | `ALLOWED_ORIGIN_REGEX` | Optional, e.g. to allow Vercel preview deployments |
 | `RATE_LIMIT_REQUESTS`, `RATE_LIMIT_WINDOW_SECONDS` | Per-IP limit, default 10 messages a minute |
@@ -120,7 +120,7 @@ docker run -p 8000:8000 --env-file .env -e ALLOWED_ORIGINS=http://localhost:3000
 
 ## Running it locally
 
-**Requirements:** Python 3.10+, Node.js 18+, and API keys for Groq and Tavily, plus a Qdrant instance (Qdrant Cloud's free tier works).
+**Requirements:** Python 3.10+, Node.js 18+, and API keys for Groq and Tavily, plus a Postgres database with the `pgvector` extension (Neon's free tier works).
 
 ```bash
 git clone https://github.com/moksh-m9u/Perplexity-2.0.git
@@ -133,9 +133,7 @@ Create `.env` in the repository root:
 ```env
 GROQ_API_KEY=...
 TAVILY_API_KEY=...
-QDRANT_URL=...
-QDRANT_API_KEY=...
-QDRANT_COLLECTION=sift_memory
+DATABASE_URL=postgresql://user:password@host/dbname?sslmode=require
 ```
 
 Start the backend, then the frontend in a second terminal:
@@ -162,9 +160,9 @@ Everything is in [`server/config.py`](server/config.py):
 | `MAX_SEARCH_RESULTS` | `15` | Results per search |
 | `MAX_SEARCH_CALLS_PER_TURN` | `3` | Searches allowed per user message |
 | `SEARCH_SNIPPET_MAX_CHARS` | `500` | Snippet length kept per result |
-| `MEMORY_RETRIEVAL_K` | `5` | Facts retrieved from Qdrant |
+| `MEMORY_RETRIEVAL_K` | `5` | Facts retrieved per question |
 | `MEMORY_CONTEXT_MAX_CHARS` | `1500` | Budget for retrieved facts in the prompt |
-| `MAX_FACTS_PER_TURN` | `3` | Facts saved to Qdrant per step |
+| `MAX_FACTS_PER_TURN` | `3` | Facts saved per step |
 | `ENABLE_ENTITY_MEMORY`, `ENABLE_LONG_TERM_MEMORY` | `True` | Switch each memory off |
 
 ## Project structure
@@ -176,7 +174,7 @@ server/
 ├── Dockerfile          Production image
 ├── memory/
 │   ├── entities.py     Entity extraction and per-conversation state
-│   └── long_term.py    Qdrant fact memory (store, retrieve, format)
+│   └── long_term.py    pgvector fact memory (store, retrieve, format)
 └── tools/
     └── web_search.py   Tavily search with a call cap and result trimming
 client/
@@ -189,6 +187,7 @@ client/
 
 These are worth knowing before building on it:
 
+- **Retrieval is an exact scan per conversation, not an approximate index.** That's right while a conversation holds a few dozen facts; a very large per-user store would need an HNSW index.
 - **Fact memory is scoped to one conversation.** Retrieval filters by conversation id, so facts are not shared across conversations or users.
 - **Entity memory and the rate limiter live in the server process.** They are lost on restart (including when the free tier sleeps), and the server must run as one worker.
 - **The message travels in the URL** (`GET /chat_stream/{message}`), which limits its length and puts user text in server logs. A `POST` endpoint would be better.

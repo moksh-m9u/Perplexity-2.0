@@ -29,6 +29,7 @@ from langchain_core.messages import HumanMessage, AIMessageChunk, ToolMessage, S
 from fastapi import FastAPI, Query, Request
 from fastapi.responses import StreamingResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
+import asyncio
 from contextlib import asynccontextmanager
 from collections import defaultdict, deque
 import json
@@ -84,7 +85,10 @@ async def model(state: State, config: RunnableConfig):
     
     long_term_context = ""
     if query and ENABLE_LONG_TERM_MEMORY:
-        long_term_docs = retrieve_memories(
+        # Blocking database and embedding calls run in a thread so one slow
+        # request (e.g. Neon waking up) can't stall every other user's stream.
+        long_term_docs = await asyncio.to_thread(
+            retrieve_memories,
             query=query,
             metadata_filter={"thread_id": thread_id},
         )
@@ -121,9 +125,10 @@ async def model(state: State, config: RunnableConfig):
                     facts_to_save = entities.get("facts", [])
                     for fact in facts_to_save[:MAX_FACTS_PER_TURN]:
                         if fact and len(fact) > MIN_FACT_LENGTH:
-                            save_memory(
+                            await asyncio.to_thread(
+                                save_memory,
                                 text=fact,
-                                metadata={"thread_id": thread_id, "type": "fact"}
+                                metadata={"thread_id": thread_id, "type": "fact"},
                             )
         except Exception as e:
             print(f"[model] Entity extraction error: {e}")
@@ -179,8 +184,8 @@ graph = graph_builder.compile()  # No checkpointer - using entity memory instead
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Load the embedding model and connect to Qdrant before taking traffic.
-    # If Qdrant is unreachable, keep serving: long-term memory degrades to empty.
+    # Load the embedding model and connect to Postgres before taking traffic.
+    # If the database is unreachable, keep serving: long-term memory degrades to empty.
     try:
         warm_up()
     except Exception as e:

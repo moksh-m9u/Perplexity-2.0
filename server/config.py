@@ -42,13 +42,15 @@ SEARCH_SNIPPET_MAX_CHARS = 500
 SEARCH_INCLUDE_RAW_CONTENT = False
 
 # =============================================================================
-# VECTOR DATABASE (QDRANT) CONFIGURATION
+# VECTOR DATABASE (POSTGRES + PGVECTOR) CONFIGURATION
 # =============================================================================
 
-# Qdrant connection (keep these in .env for security)
-QDRANT_URL = os.getenv("QDRANT_URL")
-QDRANT_API_KEY = os.getenv("QDRANT_API_KEY")
-QDRANT_COLLECTION = os.getenv("QDRANT_COLLECTION", "sift_memory")
+# Postgres connection string (keep in .env). Neon example:
+#   postgresql://user:password@ep-xxxx-pooler.region.aws.neon.tech/neondb?sslmode=require
+DATABASE_URL = os.getenv("DATABASE_URL")
+
+# Table that stores long-term facts (created automatically)
+MEMORY_TABLE = os.getenv("MEMORY_TABLE", "sift_memories")
 
 # Enable/disable long-term memory
 ENABLE_LONG_TERM_MEMORY = True
@@ -122,7 +124,7 @@ def get_config_summary() -> dict:
         },
         "vector_db": {
             "enabled": ENABLE_LONG_TERM_MEMORY,
-            "collection": QDRANT_COLLECTION,
+            "table": MEMORY_TABLE,
             "retrieval_k": MEMORY_RETRIEVAL_K,
             "embedding_model": EMBEDDING_MODEL,
         },

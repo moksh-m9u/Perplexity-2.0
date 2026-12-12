@@ -1,18 +1,21 @@
 """
-Long-Term Semantic Memory with Qdrant
+Long-Term Semantic Memory with Postgres + pgvector
 
-Implements long-term semantic memory backed by Qdrant, following
-LangChain's QdrantVectorStore patterns.
+Facts extracted from a conversation are embedded (FastEmbed, MiniLM, 384-dim)
+and stored in a Postgres table. Each question retrieves the closest facts for
+its own conversation (thread_id).
+
+Retrieval is an exact nearest-neighbour scan over one conversation's rows,
+filtered by an index on thread_id. A conversation holds a handful of facts, so
+an approximate index (HNSW) would add cost without any benefit.
 """
 
 from typing import Any
 from langchain_core.documents import Document
 
-# Import from centralized config
 from config import (
-    QDRANT_URL,
-    QDRANT_API_KEY,
-    QDRANT_COLLECTION,
+    DATABASE_URL,
+    MEMORY_TABLE,
     ENABLE_LONG_TERM_MEMORY,
     MEMORY_RETRIEVAL_K,
     MEMORY_CONTEXT_MAX_CHARS,
@@ -21,26 +24,34 @@ from config import (
 )
 
 # Lazy-initialized globals
-_client = None
+_pool = None
 _embeddings = None
-_vectorstore = None
-_initialized = False
 
 
-def _get_client():
-    """Lazy initialization of Qdrant client."""
-    global _client
-    if _client is None:
-        if not QDRANT_URL:
-            raise ValueError("QDRANT_URL environment variable is not set")
-        
-        from qdrant_client import QdrantClient
-        _client = QdrantClient(
-            url=QDRANT_URL,
-            api_key=QDRANT_API_KEY,
-            prefer_grpc=True,
+def _get_pool():
+    """Connection pool, created on first use."""
+    global _pool
+    if _pool is None:
+        if not DATABASE_URL:
+            raise ValueError("DATABASE_URL environment variable is not set")
+
+        from psycopg_pool import ConnectionPool
+
+        _pool = ConnectionPool(
+            conninfo=DATABASE_URL,
+            min_size=1,
+            max_size=4,
+            # Neon suspends idle databases and closes connections: test each one
+            # before use and recycle old ones instead of failing the request.
+            check=ConnectionPool.check_connection,
+            max_lifetime=300,
+            # Safe behind PgBouncer-style poolers (Neon's -pooler endpoint)
+            kwargs={"prepare_threshold": None},
+            open=True,
+            timeout=15,
         )
-    return _client
+        _ensure_table()
+    return _pool
 
 
 def _get_embeddings():
@@ -53,62 +64,35 @@ def _get_embeddings():
     return _embeddings
 
 
-def _ensure_collection_exists() -> None:
-    """Ensure the Qdrant collection exists with proper indexes."""
-    from qdrant_client.http.models import Distance, VectorParams, PayloadSchemaType
-    from qdrant_client.http.exceptions import UnexpectedResponse
-    
-    client = _get_client()
-    
-    try:
-        collections = client.get_collections().collections
-        collection_names = [c.name for c in collections]
-        
-        if QDRANT_COLLECTION not in collection_names:
-            client.create_collection(
-                collection_name=QDRANT_COLLECTION,
-                vectors_config=VectorParams(
-                    size=EMBEDDING_DIM,
-                    distance=Distance.COSINE,
-                ),
+def _ensure_table() -> None:
+    """Create the extension, table and index if they don't exist."""
+    with _pool.connection() as conn:
+        conn.execute("CREATE EXTENSION IF NOT EXISTS vector")
+        conn.execute(
+            f"""
+            CREATE TABLE IF NOT EXISTS {MEMORY_TABLE} (
+                id         bigserial PRIMARY KEY,
+                thread_id  text NOT NULL,
+                content    text NOT NULL,
+                created_at timestamptz NOT NULL DEFAULT now(),
+                embedding  vector({EMBEDDING_DIM}) NOT NULL
             )
-        
-        # Create payload index for thread_id filtering
-        try:
-            client.create_payload_index(
-                collection_name=QDRANT_COLLECTION,
-                field_name="metadata.thread_id",
-                field_schema=PayloadSchemaType.KEYWORD,
-            )
-        except Exception:
-            # Index might already exist
-            pass
-            
-    except UnexpectedResponse:
-        pass
-
-
-def _get_vectorstore():
-    """Lazy initialization of vectorstore."""
-    global _vectorstore, _initialized
-    if _vectorstore is None:
-        _ensure_collection_exists()
-        
-        from langchain_qdrant import QdrantVectorStore
-        _vectorstore = QdrantVectorStore(
-            client=_get_client(),
-            collection_name=QDRANT_COLLECTION,
-            embedding=_get_embeddings(),
+            """
         )
-        _initialized = True
-    return _vectorstore
+        conn.execute(
+            f"CREATE INDEX IF NOT EXISTS {MEMORY_TABLE}_thread_idx ON {MEMORY_TABLE} (thread_id)"
+        )
+
+
+def _vector_literal(values: list[float]) -> str:
+    return "[" + ",".join(f"{v:.6f}" for v in values) + "]"
 
 
 def warm_up() -> None:
-    """Load the embedding model and connect to Qdrant at startup, not on the first chat."""
+    """Load the embedding model and connect to Postgres at startup, not on the first chat."""
     if ENABLE_LONG_TERM_MEMORY:
         _get_embeddings().embed_query("warm up")
-        _get_vectorstore()
+        _get_pool()
 
 
 def retrieve_memories(
@@ -117,37 +101,32 @@ def retrieve_memories(
     k: int | None = None
 ) -> list[Document]:
     """
-    Retrieve top-k semantic memories from Qdrant.
+    Retrieve the top-k facts closest to the query, for one conversation.
     """
     if not ENABLE_LONG_TERM_MEMORY:
         return []
-    
+
     if k is None:
         k = MEMORY_RETRIEVAL_K
-    
+
+    thread_id = (metadata_filter or {}).get("thread_id")
+    if not thread_id:
+        return []  # facts are scoped to a conversation; never search across all of them
+
     try:
-        vectorstore = _get_vectorstore()
-        
-        search_kwargs = {"k": k}
-        
-        if metadata_filter:
-            from qdrant_client.http.models import Filter, FieldCondition, MatchValue
-            
-            conditions = []
-            for key, value in metadata_filter.items():
-                conditions.append(
-                    FieldCondition(
-                        key=f"metadata.{key}",
-                        match=MatchValue(value=value),
-                    )
-                )
-            
-            if conditions:
-                search_kwargs["filter"] = Filter(must=conditions)
-        
-        retriever = vectorstore.as_retriever(search_kwargs=search_kwargs)
-        return retriever.invoke(query)
-    
+        vector = _vector_literal(_get_embeddings().embed_query(query))
+        with _get_pool().connection() as conn:
+            rows = conn.execute(
+                f"""
+                SELECT content FROM {MEMORY_TABLE}
+                WHERE thread_id = %s
+                ORDER BY embedding <=> %s::vector
+                LIMIT %s
+                """,
+                (thread_id, vector, k),
+            ).fetchall()
+        return [Document(page_content=row[0], metadata={"thread_id": thread_id}) for row in rows]
+
     except Exception as e:
         print(f"[long_term] Error retrieving memories: {e}")
         return []
@@ -158,20 +137,32 @@ def save_memory(
     metadata: dict[str, Any] | None = None
 ) -> None:
     """
-    Persist a semantic memory to Qdrant.
+    Store one fact for a conversation (skipped if the same fact is already stored).
     """
     if not ENABLE_LONG_TERM_MEMORY:
         return
-    
+
     if not text or not text.strip():
         return
-    
+
+    thread_id = (metadata or {}).get("thread_id")
+    if not thread_id:
+        return
+
+    text = text.strip()
     try:
-        vectorstore = _get_vectorstore()
-        vectorstore.add_texts(
-            texts=[text],
-            metadatas=[metadata] if metadata else None,
-        )
+        vector = _vector_literal(_get_embeddings().embed_query(text))
+        with _get_pool().connection() as conn:
+            conn.execute(
+                f"""
+                INSERT INTO {MEMORY_TABLE} (thread_id, content, embedding)
+                SELECT %s, %s, %s::vector
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM {MEMORY_TABLE} WHERE thread_id = %s AND content = %s
+                )
+                """,
+                (thread_id, text, vector, thread_id, text),
+            )
     except Exception as e:
         print(f"[long_term] Error saving memory: {e}")
 
@@ -182,24 +173,24 @@ def format_memories_for_context(documents: list[Document], max_chars: int | None
     """
     if not documents:
         return ""
-    
+
     if max_chars is None:
         max_chars = MEMORY_CONTEXT_MAX_CHARS
-    
+
     parts = []
     total_chars = 0
-    
+
     for doc in documents:
         content = doc.page_content.strip()
         if len(content) > 300:
             content = content[:297] + "..."
-        
+
         entry = f"- {content}"
-        
+
         if total_chars + len(entry) > max_chars:
             break
-        
+
         parts.append(entry)
         total_chars += len(entry) + 1
-    
+
     return "\n".join(parts)
