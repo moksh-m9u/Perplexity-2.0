@@ -172,6 +172,7 @@ server/
 ├── app.py              LangGraph agent, FastAPI app, SSE streaming, rate limit
 ├── config.py           All settings
 ├── Dockerfile          Production image
+├── tests/              Regression tests for memory extraction
 ├── memory/
 │   ├── entities.py     Entity extraction and per-conversation state
 │   └── long_term.py    pgvector fact memory (store, retrieve, format)
@@ -188,6 +189,7 @@ client/
 These are worth knowing before building on it:
 
 - **Retrieval is an exact scan per conversation, not an approximate index.** That's right while a conversation holds a few dozen facts; a very large per-user store would need an HNSW index.
+- **Continuity comes only from extracted memory.** There is no checkpointer, so the model never sees earlier messages verbatim, including its own answers: a follow-up like "tell me more about the second one" only works if extraction captured that detail. Keeping the last few turns in the prompt would fix this.
 - **Fact memory is scoped to one conversation.** Retrieval filters by conversation id, so facts are not shared across conversations or users.
 - **Entity memory and the rate limiter live in the server process.** They are lost on restart (including when the free tier sleeps), and the server must run as one worker.
 - **The message travels in the URL** (`GET /chat_stream/{message}`), which limits its length and puts user text in server logs. A `POST` endpoint would be better.

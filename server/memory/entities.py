@@ -5,6 +5,7 @@ Maintains a compact, structured in-memory representation of the current
 conversation state (entities, preferences, tasks) instead of raw message history.
 """
 
+import re
 from typing import Any
 from dataclasses import dataclass, field
 from langchain_core.messages import BaseMessage, HumanMessage, AIMessage
@@ -42,10 +43,21 @@ def _get_extraction_llm():
     """Lazy initialization of extraction LLM."""
     global _extraction_llm
     if _extraction_llm is None:
-        _extraction_llm = ChatGroq(model=ENTITY_EXTRACTION_MODEL, temperature=0)
+        # disable_streaming: this call runs inside the chat graph, and without it
+        # LangChain streams its JSON tokens into the user's answer.
+        _extraction_llm = ChatGroq(
+            model=ENTITY_EXTRACTION_MODEL,
+            temperature=0,
+            disable_streaming=True,
+            tags=[EXTRACTION_TAG],
+        )
     return _extraction_llm
 
 
+# Events from the extraction call carry this tag so the stream can ignore them
+EXTRACTION_TAG = "memory_extraction"
+
+# Filled with str.replace, not str.format: the example JSON below contains braces
 EXTRACTION_PROMPT = """Analyze the following conversation messages and extract structured information.
 Return a JSON object with these fields (use empty arrays/objects if nothing found):
 - user_preferences: object with preference key-value pairs (e.g., {"language": "Python", "style": "concise"})
@@ -85,20 +97,40 @@ async def extract_entities(messages: list[BaseMessage]) -> dict:
     
     try:
         llm = _get_extraction_llm()
-        prompt = EXTRACTION_PROMPT.format(messages=messages_text)
+        prompt = EXTRACTION_PROMPT.replace("{messages}", messages_text)
         result = await llm.ainvoke(prompt)
-        
-        # Parse JSON from response
-        content = result.content.strip()
-        # Handle potential markdown code blocks
-        if content.startswith("```"):
-            content = content.split("```")[1]
-            if content.startswith("json"):
-                content = content[4:]
-        
-        return json.loads(content)
-    except (json.JSONDecodeError, Exception):
+    except Exception as e:
+        print(f"[entities] Extraction call failed: {e!r}")
         return {}
+
+    parsed = _parse_json_object(result.content)
+    if parsed is None:
+        print(f"[entities] Could not parse extraction output: {str(result.content)[:200]!r}")
+        return {}
+    return parsed
+
+
+def _parse_json_object(content: Any) -> dict | None:
+    """Pull a JSON object out of a model reply, tolerating code fences and extra prose."""
+    if isinstance(content, list):  # some models return a list of content blocks
+        content = "".join(c if isinstance(c, str) else c.get("text", "") for c in content)
+    if not isinstance(content, str):
+        return None
+
+    content = content.strip()
+    candidates = [content]
+    start, end = content.find("{"), content.rfind("}")
+    if start != -1 and end > start:
+        candidates.append(content[start:end + 1])
+
+    for text in candidates:
+        try:
+            value = json.loads(text)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(value, dict):
+            return value
+    return None
 
 
 def update_entity_state(thread_id: str, entities: dict) -> None:
@@ -122,7 +154,7 @@ def update_entity_state(thread_id: str, entities: dict) -> None:
         if field_name in entities and isinstance(entities[field_name], list):
             existing = getattr(state, field_name)
             for item in entities[field_name]:
-                if item and item not in existing:
+                if isinstance(item, str) and item.strip() and item not in existing:
                     existing.append(item)
 
 

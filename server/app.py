@@ -37,7 +37,7 @@ import time
 from uuid import uuid4
 
 # Import memory and tools modules
-from memory.entities import get_entity_context, update_entity_state, extract_entities
+from memory.entities import get_entity_context, update_entity_state, extract_entities, EXTRACTION_TAG
 from memory.long_term import retrieve_memories, save_memory, format_memories_for_context, warm_up
 from tools.web_search import (
     capped_tavily_tool,
@@ -246,7 +246,7 @@ SSE_HEADERS = {
 
 @app.get("/health")
 async def health():
-    return {"status": "ok"}
+    return {"status": "ok", "version": os.getenv("APP_VERSION", "dev")}
 
 
 @app.get("/config")
@@ -282,6 +282,10 @@ async def generate_chat_responses(message: str, checkpoint_id: Optional[str] = N
     try:
         async for event in events:
             event_type = event["event"]
+
+            # Memory extraction runs inside the graph: never show its output to the user
+            if EXTRACTION_TAG in event.get("tags", []):
+                continue
 
             if event_type == "on_chat_model_stream":
                 chunk = event["data"]["chunk"]
