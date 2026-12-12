@@ -4,8 +4,6 @@
 
 Ask a question and Sift decides whether it needs the web. If it does, it searches, reads the top results and answers with the sources it used, streaming the answer to the browser as it is written. Instead of re-sending the whole chat history on every turn, it keeps a compact memory of the conversation: the entities, preferences and facts that came up.
 
-*(This project was previously called Perplexity 2.0.)*
-
 | | |
 |---|---|
 | Live app | https://sift-steel.vercel.app |
@@ -96,7 +94,7 @@ Browser ──> Vercel (Next.js) ──SSE──> Render (FastAPI in Docker) ─
 - **Frontend** on Vercel. The backend address is set at build time with `NEXT_PUBLIC_API_URL`.
 - **Backend** as a Docker image (`server/Dockerfile`, published as `mokshm9u/sift-server` for amd64 and arm64) running on Render.
   - `python:3.11-slim`, pinned dependencies, runs as a non-root user, listens on `$PORT`.
-  - Embeddings run with **FastEmbed on ONNX Runtime instead of PyTorch**, which avoids pulling in PyTorch: the server uses about 340 MB of RAM at idle with the model loaded, inside Render's 512 MB free tier. The embedding model is downloaded at build time and loaded at startup, not on the first chat.
+  - Embeddings run with **FastEmbed on ONNX Runtime instead of PyTorch**, which avoids pulling in PyTorch: the server uses under 300 MB of RAM at idle with the model loaded, inside Render's 512 MB free tier. The embedding model is downloaded at build time and loaded at startup, not on the first chat.
   - **One worker**, because entity memory and the rate limiter live in process memory.
 - **Production settings** (environment variables on the server):
 
@@ -193,14 +191,16 @@ These are worth knowing before building on it:
 - **Fact memory is scoped to one conversation.** Retrieval filters by conversation id, so facts are not shared across conversations or users.
 - **Entity memory and the rate limiter live in the server process.** They are lost on restart (including when the free tier sleeps), and the server must run as one worker.
 - **The message travels in the URL** (`GET /chat_stream/{message}`), which limits its length and puts user text in server logs. A `POST` endpoint would be better.
-- **Extraction runs on every model step**, adding one LLM call each time.
+- **Extraction runs on every model step**, adding one LLM call each time, and the stream does not end until it finishes. It also runs after web searches, so it can save facts about people or companies that appear in search results, not only facts about the user.
+- **The entity summary shows the first items it stored, not the latest** (for example the first 5 facts), and entity state is never evicted while the server is running.
+- **Retrieval uses only the latest message as the query**, with no rewriting, so a follow-up like "what about his education?" retrieves poorly.
 - **No evaluation yet.** Answer quality, search decisions and memory recall are untested.
 
 ## Next steps
 
 - Move entity state and rate limiting to Redis, so the server can scale past one worker, and switch to a `POST` streaming endpoint.
 - Add an evaluation set: questions with and without the need for search, judged on whether the agent searched, citation accuracy and answer correctness.
-- Add tests and a GitHub Actions workflow that builds and pushes the image.
+- Add tests beyond the extraction regression tests, and a GitHub Actions workflow that builds and pushes the image.
 
 ## License
 
