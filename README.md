@@ -1,249 +1,167 @@
-# RasmalaiAI
+# Sift
 
-An enterprise-grade conversational AI orchestration platform featuring a revolutionary dual-memory cognitive architecture with real-time streaming inference capabilities. Spearheaded autonomous agentic reasoning engine with dynamic tool orchestration — intelligently routing between deep web search, RAG-based knowledge retrieval, and direct response modes based on semantic query analysis and intent classification.
+**A web-search chat agent that remembers what matters in a conversation.**
 
-## Features
+Ask a question and Sift decides whether it needs the web. If it does, it searches, reads the top results and answers with the sources it used, streaming the answer to the browser as it is written. Instead of re-sending the whole chat history on every turn, it keeps a compact memory of the conversation: the entities, preferences and facts that came up.
 
-- **Autonomous Agentic Behavior**: Architected self-directing LangGraph-based agent with conditional edge routing, dynamically switching between conversational response, deep web search, and RAG-augmented retrieval modes based on real-time query intent classification and context-aware decision trees
+*(This project was previously called Perplexity 2.0.)*
 
-- **Streaming Inference Pipeline**: Architected high-throughput SSE-based token streaming engine with progressive content loading, enhancing perceived response latency and user interaction telemetry
-- **Hybrid Cognitive Memory Architecture**:
-  - **Short-term Entity Memory**: Engineered proprietary context retention framework utilizing LLM-powered entity extraction, maintaining structured session state across user preferences, projects, technologies, and semantic facts
-  - **Long-term Semantic Memory**: Developed revolutionary RAG (Retrieval-Augmented Generation) architecture with HNSW graph traversal indexing via Qdrant vector database, enabling cross-session knowledge persistence with sub-50ms retrieval latency
-- **Intelligent Web Search Orchestration**: Implemented rate-limited Tavily search integration with adaptive result trimming and context injection optimization, preventing token overflow while maximizing information density
-- **Production-Ready UI**: Built responsive Next.js frontend with real-time state synchronization, markdown rendering pipeline, and syntax-highlighted code block support
+<p align="left">
+  <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white">
+  <img src="https://img.shields.io/badge/LangGraph-1C3C3C?style=flat-square&logo=langchain&logoColor=white">
+  <img src="https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white">
+  <img src="https://img.shields.io/badge/Qdrant-DC244C?style=flat-square">
+  <img src="https://img.shields.io/badge/Groq-F55036?style=flat-square">
+  <img src="https://img.shields.io/badge/Next.js-000000?style=flat-square&logo=nextdotjs&logoColor=white">
+</p>
+
+## What it does
+
+- **Searches only when needed.** The model is given a web-search tool (Tavily) and decides for itself whether a question needs it. A general question like "What is a transformer?" can be answered directly, while "What did Nvidia announce this week?" needs a search.
+- **Shows its work while it runs.** The browser sees the search query as it starts, the URLs that came back, and then the answer token by token.
+- **Keeps a compact memory instead of the full transcript.** After each model step a second LLM call extracts entities, preferences, tasks and facts. These are kept as structured session state, and the most useful facts are stored in a vector database and retrieved when relevant.
+- **Keeps search results small.** Each result is trimmed to its title, URL and a 500-character snippet before it reaches the model, so a few searches don't flood the context window.
 
 ## Architecture
 
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                         Client (Next.js)                        │
-│  ┌─────────────┐  ┌─────────────┐  ┌─────────────────────────┐  │
-│  │   Header    │  │  InputBar   │  │     MessageArea         │  │
-│  └─────────────┘  └─────────────┘  │  - Markdown rendering   │  │
-│                                     │  - Code highlighting    │  │
-│                                     │  - Search status UI     │  │
-│                                     └─────────────────────────┘  │
-└─────────────────────────────────────────────────────────────────┘
-                              │ SSE
-                              ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                      Server (FastAPI + LangGraph)               │
-│  ┌─────────────────────────────────────────────────────────┐    │
-│  │                    LangGraph Agent                       │    │
-│  │  ┌─────────┐    ┌────────────┐    ┌─────────────────┐   │    │
-│  │  │  Model  │───▶│ Tool Router│───▶│   Tool Node     │   │    │
-│  │  │  Node   │◀───│            │◀───│ (Web Search)    │   │    │
-│  │  └─────────┘    └────────────┘    └─────────────────┘   │    │
-│  └─────────────────────────────────────────────────────────┘    │
-│                              │                                   │
-│         ┌────────────────────┼────────────────────┐             │
-│         ▼                    ▼                    ▼             │
-│  ┌─────────────┐    ┌─────────────┐    ┌─────────────────┐      │
-│  │   Entity    │    │  Long-term  │    │   Tavily Web    │      │
-│  │   Memory    │    │   Memory    │    │     Search      │      │
-│  │ (In-memory) │    │  (Qdrant)   │    │                 │      │
-│  └─────────────┘    └─────────────┘    └─────────────────┘      │
-└─────────────────────────────────────────────────────────────────┘
+```mermaid
+flowchart LR
+    UI["Next.js chat UI"] -- "GET /chat_stream (SSE)" --> API["FastAPI"]
+    API --> G
+
+    subgraph G["LangGraph agent"]
+        direction TB
+        M["model node<br/>LLM with search tool bound"] -- "tool call?" --> R{"tools_router"}
+        R -- "yes" --> T["tool_node<br/>capped Tavily search"]
+        T --> M
+        R -- "no" --> E(["end"])
+    end
+
+    M <-- "read and update" --> EM[("Entity memory<br/>per conversation, in process")]
+    M <-- "store facts / retrieve top 5" --> LT[("Qdrant<br/>fact memory, MiniLM embeddings")]
+    T --> TV["Tavily web search"]
 ```
 
-## Tech Stack
+### One turn, step by step
 
-### Backend
-- **LangGraph**: Agent orchestration with state management
-- **LangChain**: LLM integrations and tool abstractions
-- **FastAPI**: High-performance async API server
-- **Groq**: LLM inference (configurable model)
-- **Qdrant**: Vector database for semantic memory
-- **Tavily**: Web search API
-- **HuggingFace**: Sentence embeddings (`all-MiniLM-L6-v2`)
+1. The browser opens a server-sent-events (SSE) stream to `GET /chat_stream/{message}`, passing `checkpoint_id` to continue a conversation. A new conversation gets an id in the first event.
+2. **model node** builds the prompt from:
+   - the new message,
+   - the conversation's **entity state** (preferences, projects, technologies, constraints, tasks, facts), as a system message,
+   - up to 5 **facts retrieved from Qdrant** for this conversation, most similar to the question first (capped at 1,500 characters).
+3. The LLM (`openai/gpt-oss-120b` on Groq) either answers or calls `tavily_search_results_json`.
+4. **tools_router** sends tool calls to **tool_node**, which runs the search, trims the results and hands them back to the model. This loop repeats until the model answers without a tool call.
+5. After every model step, an extraction call turns the latest messages into JSON. New items are merged into the entity state, and up to 3 facts longer than 10 characters are embedded and saved to Qdrant.
+6. FastAPI converts LangGraph's event stream into SSE events for the UI.
 
-### Frontend
-- **Next.js 15**: React framework with App Router
-- **React 19**: UI library
-- **Tailwind CSS 4**: Utility-first styling
-- **react-markdown**: Markdown rendering
-- **react-syntax-highlighter**: Code block highlighting
+### Why memory instead of chat history
 
-## Prerequisites
+The graph runs without a checkpointer: each request carries only the new message. Continuity comes from the two memories:
 
-- Python 3.10+
-- Node.js 18+
-- Qdrant Cloud account (or self-hosted instance)
-- Groq API key
-- Tavily API key
+| | Entity memory | Fact memory |
+|---|---|---|
+| What | Structured state: preferences, projects, technologies, constraints, tasks, facts | Individual facts as text |
+| Where | Python dict in the server process | Qdrant collection (cosine, 384-dim `all-MiniLM-L6-v2`) |
+| How it's used | Always included, as a short summary | Retrieved by similarity to the current question, filtered by conversation id |
+| Trade-off | Cheap and always present, but lost on restart | Survives restarts and scales to long conversations, but only recalls what the extractor chose to save |
 
-## Installation
+The trade-off overall: prompts stay small however long the conversation gets, at the cost of an extra LLM call per model step and of losing exact wording from earlier turns.
 
-### 1. Clone the repository
+## SSE events
+
+| `type` | Payload | Meaning |
+|---|---|---|
+| `checkpoint` | `checkpoint_id` | Id of a new conversation; send it back to continue |
+| `search_start` | `query` | The model decided to search |
+| `search_results` | `urls` | URLs returned by the search |
+| `content` | `content` | Next piece of the answer |
+| `end` | | Stream finished |
+
+`GET /config` returns the current model, search and memory settings.
+
+## Running it locally
+
+**Requirements:** Python 3.10+, Node.js 18+, and API keys for Groq and Tavily, plus a Qdrant instance (Qdrant Cloud's free tier works).
 
 ```bash
-git clone <repository-url>
-cd <project-directory>
-```
-
-### 2. Set up environment variables
-
-Create a `.env` file in the root directory:
-
-```env
-# API Keys
-GROQ_API_KEY=your_groq_api_key
-TAVILY_API_KEY=your_tavily_api_key
-
-# Qdrant Connection
-QDRANT_URL=your_qdrant_url
-QDRANT_API_KEY=your_qdrant_api_key
-QDRANT_COLLECTION=agent_memory
-```
-
-### 3. Install backend dependencies
-
-```bash
+git clone https://github.com/moksh-m9u/Perplexity-2.0.git
+cd Perplexity-2.0
 pip install -r requirements.txt
 ```
 
-### 4. Install frontend dependencies
+Create `.env` in the repository root:
 
-```bash
-cd client
-npm install
+```env
+GROQ_API_KEY=...
+TAVILY_API_KEY=...
+QDRANT_URL=...
+QDRANT_API_KEY=...
+QDRANT_COLLECTION=agent_memory
 ```
 
-## Running the Application
-
-### Start the backend server
+Start the backend, then the frontend in a second terminal:
 
 ```bash
-cd server
-uvicorn app:app --reload --host 127.0.0.1 --port 8000
+cd server && uvicorn app:app --reload --port 8000
 ```
-
-### Start the frontend development server
 
 ```bash
-cd client
-npm run dev
+cd client && npm install && npm run dev
 ```
 
-The application will be available at `http://localhost:3000`.
+Open http://localhost:3000. The frontend expects the backend at `http://127.0.0.1:8000`.
 
 ## Configuration
 
-All server configuration is centralized in `server/config.py`:
+Everything is in [`server/config.py`](server/config.py):
 
-### LLM Settings
-| Parameter | Default | Description |
-|-----------|---------|-------------|
-| `GROQ_MODEL` | `openai/gpt-oss-120b` | Main chat model |
-| `ENTITY_EXTRACTION_MODEL` | `openai/gpt-oss-120b` | Model for entity extraction |
-| `LLM_TEMPERATURE` | `0.7` | Response creativity (0.0-1.0) |
-| `MAX_MESSAGES_TO_LLM` | `10` | Message history limit |
+| Setting | Default | Effect |
+|---|---|---|
+| `GROQ_MODEL` | `openai/gpt-oss-120b` | Chat model |
+| `ENTITY_EXTRACTION_MODEL` | `openai/gpt-oss-120b` | Model for memory extraction (temperature 0) |
+| `LLM_TEMPERATURE` | `0.7` | Chat model temperature |
+| `MAX_SEARCH_RESULTS` | `15` | Results per search |
+| `MAX_SEARCH_CALLS_PER_TURN` | `3` | Search cap (see limitations) |
+| `SEARCH_SNIPPET_MAX_CHARS` | `500` | Snippet length kept per result |
+| `MEMORY_RETRIEVAL_K` | `5` | Facts retrieved from Qdrant |
+| `MEMORY_CONTEXT_MAX_CHARS` | `1500` | Budget for retrieved facts in the prompt |
+| `MAX_FACTS_PER_TURN` | `3` | Facts saved to Qdrant per step |
+| `ENABLE_ENTITY_MEMORY`, `ENABLE_LONG_TERM_MEMORY` | `True` | Switch each memory off |
 
-### Search Settings
-| Parameter | Default | Description |
-|-----------|---------|-------------|
-| `MAX_SEARCH_RESULTS` | `15` | Results per search query |
-| `MAX_SEARCH_CALLS_PER_TURN` | `3` | Search calls per conversation turn |
-| `SEARCH_SNIPPET_MAX_CHARS` | `500` | Max characters per search snippet |
-
-### Memory Settings
-| Parameter | Default | Description |
-|-----------|---------|-------------|
-| `ENABLE_LONG_TERM_MEMORY` | `True` | Enable Qdrant vector storage |
-| `ENABLE_ENTITY_MEMORY` | `True` | Enable session entity extraction |
-| `MEMORY_RETRIEVAL_K` | `5` | Number of memories to retrieve |
-| `MAX_FACTS_PER_TURN` | `3` | Facts saved to long-term memory per turn |
-
-## API Endpoints
-
-### `GET /chat_stream/{message}`
-
-Stream a chat response using Server-Sent Events.
-
-**Query Parameters:**
-- `checkpoint_id` (optional): Thread ID for conversation continuity
-
-**SSE Event Types:**
-- `checkpoint`: New conversation thread ID
-- `content`: Streamed response content
-- `search_start`: Web search initiated
-- `search_results`: Search URLs returned
-- `search_error`: Search failed
-- `end`: Stream complete
-
-### `GET /config`
-
-Returns current server configuration summary.
-
-## Project Structure
+## Project structure
 
 ```
-.
-├── .env                    # Environment variables
-├── requirements.txt        # Python dependencies
-├── README.md
-├── client/                 # Next.js frontend
-│   ├── src/
-│   │   ├── app/
-│   │   │   ├── page.tsx    # Main chat page
-│   │   │   ├── layout.tsx  # Root layout
-│   │   │   └── globals.css # Global styles
-│   │   └── components/
-│   │       ├── Header.tsx      # Navigation header
-│   │       ├── InputBar.tsx    # Message input
-│   │       └── MessageArea.tsx # Chat display
-│   └── package.json
-└── server/                 # FastAPI backend
-    ├── app.py              # Main application & LangGraph agent
-    ├── config.py           # Centralized configuration
-    ├── memory/
-    │   ├── entities.py     # Short-term entity memory
-    │   └── long_term.py    # Qdrant vector memory
-    └── tools/
-        └── web_search.py   # Capped Tavily search tool
+server/
+├── app.py              LangGraph agent, FastAPI app, SSE streaming
+├── config.py           All settings
+├── memory/
+│   ├── entities.py     Entity extraction and per-conversation state
+│   └── long_term.py    Qdrant fact memory (store, retrieve, format)
+└── tools/
+    └── web_search.py   Tavily search with a call cap and result trimming
+client/
+└── src/
+    ├── app/page.tsx    Chat page, EventSource handling
+    └── components/     Header, InputBar, MessageArea (markdown and code highlighting)
 ```
 
-## Memory System Details
+## Known limitations
 
-### Entity Memory (Short-term)
+These are worth knowing before building on it:
 
-Extracts and maintains structured information per session:
-- **User Preferences**: Key-value pairs (language, style, etc.)
-- **Projects**: Mentioned project names
-- **Technologies**: Frameworks and tools discussed
-- **Constraints**: Requirements and limitations
-- **Tasks**: Active todos
-- **Facts**: Important contextual information
+- **The search cap is per model step, not per turn.** The counter is reset at the start of every model step, so a turn that loops several times can search more than 3 times in total.
+- **Fact memory is scoped to one conversation.** Retrieval filters by conversation id, so facts are not shared across conversations or users.
+- **Entity memory lives in the server process.** It is lost on restart and not shared between multiple workers.
+- **The message travels in the URL** (`GET /chat_stream/{message}`), which limits its length and puts user text in server logs. A `POST` endpoint would be better.
+- **Extraction runs on every model step**, adding one LLM call each time.
+- **No evaluation yet.** Answer quality, search decisions and memory recall are untested. CORS is open (`*`) and nothing is Dockerized or deployed.
 
-### Long-term Memory (Qdrant)
+## Next steps
 
-Persists important facts across sessions using semantic search:
-- Embeddings via `sentence-transformers/all-MiniLM-L6-v2`
-- Filtered retrieval by thread ID
-- Automatic fact extraction and storage
-
-## Development
-
-### Backend Development
-
-```bash
-# Run with auto-reload
-cd server
-uvicorn app:app --reload
-
-# Or use the Jupyter notebook for experimentation
-jupyter notebook app.ipynb
-```
-
-### Frontend Development
-
-```bash
-cd client
-npm run dev     # Development server
-npm run build   # Production build
-npm run lint    # Run ESLint
-```
+- Count searches per turn rather than per step.
+- Move entity state to Redis or Postgres, and switch to a `POST` streaming endpoint.
+- Add an evaluation set: questions with and without the need for search, judged on whether the agent searched, citation accuracy and answer correctness.
+- Add a Dockerfile and deploy.
 
 ## License
 

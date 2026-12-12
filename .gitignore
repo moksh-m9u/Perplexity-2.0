@@ -103,3 +103,7 @@ Thumbs.db
 build/
 dist/
 out/
+
+__pycache__/
+*.pyc
+.env
