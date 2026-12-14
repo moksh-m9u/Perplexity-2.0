@@ -28,6 +28,25 @@ MAX_MESSAGES_TO_LLM = 10
 # Temperature for main model (0.0 = deterministic, 1.0 = creative)
 LLM_TEMPERATURE = 0.7
 
+# Cap on tokens the main model may generate per call. This is a safety net, not the way
+# answers are kept short (the system prompt does that). The model's reasoning tokens
+# count toward it, so keep it generous or answers will be cut off mid-sentence.
+LLM_MAX_TOKENS = int(os.getenv("LLM_MAX_TOKENS", "4096"))
+
+# Reasoning effort for gpt-oss ("low", "medium" or "high"). Groq does not let this model
+# switch reasoning off completely; "low" is the minimum and keeps replies fast.
+LLM_REASONING_EFFORT = os.getenv("LLM_REASONING_EFFORT", "low")
+
+# Style instructions sent with every call.
+SYSTEM_PROMPT = os.getenv("SYSTEM_PROMPT") or (
+    "You are Sift, a research assistant that can search the web. "
+    "Keep answers short and to the point: lead with the answer, then only the few facts "
+    "that support it. Aim for under about 250 words unless the question truly needs more. "
+    "No preamble, no restating the question, no closing summary. "
+    "Use a short list or a small table only when it makes the answer clearer. "
+    "Search when the question needs current or specific facts; otherwise answer directly."
+)
+
 
 # Maximum search results per query
 MAX_SEARCH_RESULTS = 15
@@ -115,6 +134,8 @@ def get_config_summary() -> dict:
             "model": GROQ_MODEL,
             "entity_model": ENTITY_EXTRACTION_MODEL,
             "temperature": LLM_TEMPERATURE,
+            "max_tokens": LLM_MAX_TOKENS,
+            "reasoning_effort": LLM_REASONING_EFFORT,
         },
         "search": {
             "max_results": MAX_SEARCH_RESULTS,

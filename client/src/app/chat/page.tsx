@@ -3,28 +3,40 @@
 import Header from '@/components/Header';
 import InputBar from '@/components/InputBar';
 import MessageArea from '@/components/MessageArea';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 
 // Backend address, set at build time (Vercel env var). Falls back to a local server.
 const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
 
 import type { Message, SearchInfo } from '@/types';
 
+const SUGGESTIONS = [
+  "How do mixture-of-experts models route tokens?",
+  "What are the trade-offs of pgvector vs a dedicated vector database?",
+  "Summarise recent approaches to evaluating RAG systems",
+];
+
 const Home = () => {
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      id: 1,
-      content: 'Hi there, how can I help you?',
-      isUser: false,
-      type: 'message'
-    }
-  ]);
+  const [messages, setMessages] = useState<Message[]>([]);
   const [currentMessage, setCurrentMessage] = useState("");
   const [checkpointId, setCheckpointId] = useState<string | null>(null);
 
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+  // Arriving from the home page with ?q=...: put the question in the box, ready to send.
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("q");
+    if (q) {
+      setCurrentMessage(q.slice(0, 2000));
+      window.history.replaceState(null, "", "/chat");
+    }
+  }, []);
+
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (currentMessage.trim()) {
+    void sendMessage(currentMessage);
+  };
+
+  const sendMessage = async (text: string) => {
+    if (text.trim()) {
       // First add the user message to the chat
       const newMessageId = messages.length > 0 ? Math.max(...messages.map(msg => msg.id)) + 1 : 1;
 
@@ -32,13 +44,13 @@ const Home = () => {
         ...prev,
         {
           id: newMessageId,
-          content: currentMessage,
+          content: text,
           isUser: true,
           type: 'message'
         }
       ]);
 
-      const userInput = currentMessage;
+      const userInput = text;
       setCurrentMessage(""); // Clear input field immediately
 
       try {
@@ -216,14 +228,53 @@ const Home = () => {
     }
   };
 
+  const empty = messages.length === 0;
+
   return (
-    <div className="flex flex-col bg-paper h-screen">
-      {/* Main container with refined shadow and border */}
+    <div className="relative flex flex-col h-screen bg-paper">
       <Header />
-      <div className="flex flex-col flex-1 min-h-0 w-full max-w-3xl mx-auto">
-        <MessageArea messages={messages} />
-        <InputBar currentMessage={currentMessage} setCurrentMessage={setCurrentMessage} onSubmit={handleSubmit} />
-      </div>
+      {/* Same grid and glow as the empty screen, kept behind the conversation. */}
+      <div className="bg-grid pointer-events-none absolute inset-x-0 top-[72px] bottom-0" aria-hidden="true" />
+      <div className="glow pointer-events-none absolute inset-x-0 top-[72px] h-[360px]" aria-hidden="true" />
+      {empty ? (
+        <div className="relative flex-1 overflow-y-auto">
+          <div className="relative mx-auto flex min-h-full w-full max-w-3xl flex-col justify-center px-4 py-10">
+            <p className="mx-auto inline-flex items-center gap-2 rounded-full border border-line bg-card px-3.5 py-1.5 text-sm font-medium text-muted shadow-sm">
+              <span className="h-2 w-2 rounded-full bg-accent" />
+              Agentic research
+            </p>
+            <h1 className="mt-5 text-center font-display text-4xl sm:text-5xl leading-[1.05] text-ink text-balance">
+              What do you want to <em className="text-accent">dig into?</em>
+            </h1>
+            <p className="mx-auto mt-4 max-w-xl text-center text-lg text-muted">
+              Sift plans its searches, reads what comes back, and searches again until it can answer.
+            </p>
+            <div className="-mx-4 mt-8">
+              <InputBar currentMessage={currentMessage} setCurrentMessage={setCurrentMessage} onSubmit={handleSubmit} />
+            </div>
+            <div className="mt-1 grid gap-3 sm:grid-cols-3">
+              {SUGGESTIONS.map((q, i) => (
+                <button
+                  key={q}
+                  type="button"
+                  onClick={() => void sendMessage(q)}
+                  className="group flex flex-col items-start justify-start rounded-2xl border border-line bg-card p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-accent hover:shadow-md"
+                >
+                  <span className="inline-flex items-center rounded-full bg-accent/10 px-2.5 py-0.5 text-xs font-semibold text-accent">Try {i + 1}</span>
+                  <span className="mt-3 block text-base font-medium leading-snug text-ink">{q}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      ) : (
+        <>
+          <MessageArea messages={messages} />
+          <div className="relative mx-auto w-full max-w-3xl">
+            <InputBar currentMessage={currentMessage} setCurrentMessage={setCurrentMessage} onSubmit={handleSubmit} />
+          </div>
+        </>
+      )}
     </div>
   );
 };

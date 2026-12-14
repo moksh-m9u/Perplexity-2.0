@@ -3,27 +3,27 @@
 /* Dark mode is class based so the toggle (and the saved choice) wins over the OS setting. */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Warm paper palette shared with the portfolio. */
+/* Product palette: crisp neutral surfaces, one vivid orange accent. */
 :root {
-  --paper: #f5f3ed;
-  --card: #fbfaf6;
-  --ink: #24231f;
-  --muted: #706e64;
-  --line: #d8d5cb;
-  --soft: #eae7de;
-  --accent: #a54532;
+  --paper: #fafaf9;
+  --card: #ffffff;
+  --ink: #0c0c0d;
+  --muted: #66666d;
+  --line: #e6e6e2;
+  --soft: #f2f2ef;
+  --accent: #f2530f;
   --accent-ink: #ffffff;
 }
 
 .dark {
-  --paper: #20211e;
-  --card: #262822;
-  --ink: #eae6dc;
-  --muted: #aaa89e;
-  --line: #42443d;
-  --soft: #292b25;
-  --accent: #e29278;
-  --accent-ink: #20211e;
+  --paper: #09090a;
+  --card: #111113;
+  --ink: #f5f5f4;
+  --muted: #9b9ba3;
+  --line: #242428;
+  --soft: #151517;
+  --accent: #ff6a2b;
+  --accent-ink: #0a0a0b;
   color-scheme: dark;
 }
 
@@ -38,6 +38,7 @@
   --color-accent-ink: var(--accent-ink);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-geist-sans), Arial, sans-serif;
   --font-serif: var(--font-newsreader), "Iowan Old Style", Georgia, serif;
 }
 
@@ -51,4 +52,31 @@ body {
 
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
+}
+
+.font-display { font-weight: 600; letter-spacing: -0.035em; }
+/* Italic accent words inside headlines use the serif, like the wordmark. */
+h1 em, h2 em { font-family: var(--font-newsreader), Georgia, serif; font-style: italic; font-weight: 400; letter-spacing: -0.02em; }
+
+/* Faint engineering grid that fades out toward the bottom. */
+.bg-grid {
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--line) 70%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--line) 70%, transparent) 1px, transparent 1px);
+  background-size: 56px 56px;
+  -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 0%, #000 30%, transparent 100%);
+  mask-image: radial-gradient(ellipse 80% 70% at 50% 0%, #000 30%, transparent 100%);
+}
+.glow {
+  background: radial-gradient(600px 320px at 50% 0%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 70%);
+}
+
+/* Smooth page entrance, replayed on every navigation by app/template.tsx. */
+@keyframes page-in {
+  from { opacity: 0; transform: translateY(14px); filter: blur(6px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+.page-in { animation: page-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .page-in { animation: none; }
 }

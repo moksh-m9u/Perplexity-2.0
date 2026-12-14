@@ -20,142 +20,109 @@ const sanitizeSchema = {
     tagNames: (defaultSchema.tagNames ?? []).filter((tag) => tag !== 'img'),
 };
 
-const PremiumTypingAnimation = () => {
-    return (
-        <div className="flex items-center">
-            <div className="flex items-center space-x-1.5">
-                <div className="w-1.5 h-1.5 bg-muted rounded-full animate-pulse"
-                    style={{ animationDuration: "1s", animationDelay: "0ms" }}></div>
-                <div className="w-1.5 h-1.5 bg-muted rounded-full animate-pulse"
-                    style={{ animationDuration: "1s", animationDelay: "300ms" }}></div>
-                <div className="w-1.5 h-1.5 bg-muted rounded-full animate-pulse"
-                    style={{ animationDuration: "1s", animationDelay: "600ms" }}></div>
-            </div>
-        </div>
-    );
+const Typing = () => (
+    <div className="flex items-center gap-1.5 py-1" aria-label="Thinking">
+        {[0, 200, 400].map((d) => (
+            <span key={d} className="h-2 w-2 rounded-full bg-accent animate-pulse" style={{ animationDelay: `${d}ms`, animationDuration: "1s" }} />
+        ))}
+    </div>
+);
+
+const host = (u: unknown) => {
+    const str = typeof u === 'string' ? u : JSON.stringify(u);
+    try { return new URL(str).hostname.replace(/^www\./, ''); } catch { return str.slice(0, 32); }
 };
 
-const SearchStages = ({ searchInfo }: { searchInfo?: SearchInfo }) => {
-    if (!searchInfo || !searchInfo.stages || searchInfo.stages.length === 0) return null;
+const Chip = ({ children }: { children: React.ReactNode }) => (
+    <span className="inline-flex max-w-full items-center break-words rounded-md border border-line bg-soft px-2.5 py-1 font-mono text-[13px] text-ink">
+        {children}
+    </span>
+);
 
+const Steps = ({ info, active }: { info?: SearchInfo; active: boolean }) => {
+    if (!info || !info.stages || info.stages.length === 0) return null;
+    const urls = Array.isArray(info.urls) ? info.urls : [];
     return (
-        <div className="mb-3 mt-1 relative pl-4">
-            {/* Search Process UI */}
-            <div className="flex flex-col space-y-4 text-sm text-ink">
-                {/* Searching Stage */}
-                {searchInfo.stages.includes('searching') && (
-                    <div className="relative">
-                        {/* Green dot */}
-                        <div className="absolute -left-3 top-1 w-2.5 h-2.5 bg-accent rounded-full z-10 shadow-sm"></div>
-
-                        {/* Connecting line to next item if reading exists */}
-                        {searchInfo.stages.includes('reading') && (
-                            <div className="absolute -left-[7px] top-3 w-0.5 h-[calc(100%+1rem)] bg-gradient-to-b from-accent to-line"></div>
-                        )}
-
-                        <div className="flex flex-col">
-                            <span className="font-medium mb-2 ml-2">Searching the web</span>
-
-                            {/* Search Query in box styling */}
-                            <div className="flex flex-wrap gap-2 pl-2 mt-1">
-                                <div className="bg-soft text-xs px-3 py-1.5 rounded border border-line inline-flex items-center">
-                                    <svg className="w-3 h-3 mr-1.5 text-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
-                                    </svg>
-                                    {searchInfo.query}
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                )}
-
-                {/* Reading Stage */}
-                {searchInfo.stages.includes('reading') && (
-                    <div className="relative">
-                        {/* Green dot */}
-                        <div className="absolute -left-3 top-1 w-2.5 h-2.5 bg-accent rounded-full z-10 shadow-sm"></div>
-
-                        <div className="flex flex-col">
-                            <span className="font-medium mb-2 ml-2">Reading</span>
-
-                            {/* Search Results */}
-                            {searchInfo.urls && searchInfo.urls.length > 0 && (
-                                <div className="pl-2 space-y-1">
-                                    <div className="flex flex-wrap gap-2">
-                                        {Array.isArray(searchInfo.urls) ? (
-                                            searchInfo.urls.map((url: string, index: number) => (
-                                                <div key={index} className="bg-soft text-xs px-3 py-1.5 rounded border border-line truncate max-w-[200px] transition-all duration-200 hover:bg-card">
-                                                    {typeof url === 'string' ? url : JSON.stringify(url).substring(0, 30)}
-                                                </div>
-                                            ))
-                                        ) : (
-                                            <div className="bg-soft text-xs px-3 py-1.5 rounded border border-line truncate max-w-[200px] transition-all duration-200 hover:bg-card">
-                                                {String(searchInfo.urls).substring(0, 30)}
-                                            </div>
-                                        )}
-                                    </div>
-                                </div>
-                            )}
-                        </div>
-                    </div>
-                )}
-
-                {/* Writing Stage */}
-                {searchInfo.stages.includes('writing') && (
-                    <div className="relative">
-                        {/* Green dot with subtle glow effect */}
-                        <div className="absolute -left-3 top-1 w-2.5 h-2.5 bg-accent rounded-full z-10 shadow-sm"></div>
-                        <span className="font-medium pl-2">Writing answer</span>
-                    </div>
-                )}
-
-                {/* Error Message */}
-                {searchInfo.stages.includes('error') && (
-                    <div className="relative">
-                        {/* Red dot over the vertical line */}
-                        <div className="absolute -left-3 top-1 w-2.5 h-2.5 bg-red-400 rounded-full z-10 shadow-sm"></div>
-                        <span className="font-medium">Search error</span>
-                        <div className="pl-4 text-xs text-accent mt-1">
-                            {searchInfo.error || "An error occurred during search."}
-                        </div>
-                    </div>
-                )}
+        <div className="mb-5 rounded-xl border border-line bg-card/70 px-5 py-4">
+            <div className="mb-3 font-mono text-xs uppercase tracking-widest text-muted">
+                {active ? 'Researching' : 'Research steps'}
             </div>
+            <ol className="relative space-y-4 border-l border-line pl-5 text-base text-ink">
+                {info.stages.includes('searching') && (
+                    <li className="relative">
+                        <span className="absolute -left-[26px] top-2 h-2.5 w-2.5 rounded-full bg-accent" />
+                        <div className="font-medium">Searching the web</div>
+                        <div className="mt-2"><Chip>⌕ {info.query}</Chip></div>
+                    </li>
+                )}
+                {info.stages.includes('reading') && (
+                    <li className="relative">
+                        <span className="absolute -left-[26px] top-2 h-2.5 w-2.5 rounded-full bg-accent" />
+                        <div className="font-medium">Reading {urls.length ? `${urls.length} sources` : ''}</div>
+                        <div className="mt-2 flex flex-wrap gap-2">
+                            {urls.map((u, i) => <Chip key={i}>{host(u)}</Chip>)}
+                        </div>
+                    </li>
+                )}
+                {info.stages.includes('writing') && (
+                    <li className="relative">
+                        <span className="absolute -left-[26px] top-2 h-2.5 w-2.5 rounded-full bg-accent" />
+                        <div className="font-medium">Writing answer</div>
+                    </li>
+                )}
+                {info.stages.includes('error') && (
+                    <li className="relative">
+                        <span className="absolute -left-[26px] top-2 h-2.5 w-2.5 rounded-full bg-red-500" />
+                        <div className="font-medium">Search error</div>
+                        <div className="mt-1 text-sm text-muted">{info.error || 'An error occurred during search.'}</div>
+                    </li>
+                )}
+            </ol>
         </div>
     );
 };
 
 const MessageArea = ({ messages }: { messages: Message[] }) => {
-    return (
-        <div className="flex-grow overflow-y-auto bg-paper" style={{ minHeight: 0 }}>
-            <div className="max-w-4xl mx-auto p-6">
-                {messages.map((message) => (
-                    <div key={message.id} className={`flex ${message.isUser ? 'justify-end' : 'justify-start'} mb-5`}>
-                        <div className={`flex flex-col min-w-0 ${message.isUser ? 'max-w-md' : 'max-w-full sm:max-w-2xl'}`}>
-                            {/* Search Status Display - Now ABOVE the message */}
-                            {!message.isUser && message.searchInfo && (
-                                <SearchStages searchInfo={message.searchInfo} />
-                            )}
+    const boxRef = React.useRef<HTMLDivElement>(null);
+    const stick = React.useRef(true);
+    const lastCount = React.useRef(0);
+    // Follow the stream only while the reader is at the bottom. Scrolling up to read
+    // pauses it; scrolling back to the bottom resumes it. A new question always jumps down.
+    const onScroll = () => {
+        const el = boxRef.current;
+        if (el) stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    };
+    React.useEffect(() => {
+        const el = boxRef.current;
+        if (!el) return;
+        if (messages.length !== lastCount.current) {
+            if (messages[messages.length - 1]?.isUser || messages.length === 2) stick.current = true;
+            lastCount.current = messages.length;
+        }
+        if (stick.current) el.scrollTop = el.scrollHeight;
+    }, [messages]);
 
-                            {/* Message Content */}
-                            <div
-                                className={`rounded-xl py-3 px-5 leading-relaxed ${message.isUser
-                                    ? 'bg-ink text-paper rounded-br-none'
-                                    : 'bg-card text-ink border border-line rounded-bl-none'
-                                    }`}
-                            >
-                                {message.isLoading ? (
-                                    <PremiumTypingAnimation />
-                                ) : message.content ? (
-                                    message.isUser ? (
-                                        message.content
-                                    ) : (
-                                        <ReactMarkdown
-                                            // Tables need GFM. Raw HTML (the model writes <br> inside table cells)
-                                            // is parsed and then sanitized, so scripts and event handlers are dropped.
-                                            remarkPlugins={[remarkGfm]}
-                                            rehypePlugins={[rehypeRaw, [rehypeSanitize, sanitizeSchema]]}
-                                            components={{
+    return (
+        <div ref={boxRef} onScroll={onScroll} className="relative flex-grow overflow-y-auto" style={{ minHeight: 0 }}>
+            <div className="mx-auto w-full max-w-3xl px-5 pt-8 pb-6">
+                {messages.map((message) =>
+                    message.isUser ? (
+                        <h2 key={message.id} className="mt-10 mb-6 border-t border-line pt-8 font-display text-3xl sm:text-4xl leading-tight tracking-tight text-ink first:mt-0 first:border-0 first:pt-0">
+                            {message.content}
+                        </h2>
+                    ) : (
+                        <div key={message.id} className="mb-6">
+                            <Steps info={message.searchInfo} active={!!message.isLoading || !message.searchInfo?.stages?.includes('writing')} />
+                            {message.isLoading ? (
+                                <Typing />
+                            ) : message.content ? (
+                                <div className="text-[17px] leading-[1.75] text-ink">
+                                    <ReactMarkdown
+                                        // Tables need GFM. Raw HTML (the model writes <br> inside table cells)
+                                        // is parsed and then sanitized, so scripts and event handlers are dropped.
+                                        remarkPlugins={[remarkGfm]}
+                                        rehypePlugins={[rehypeRaw, [rehypeSanitize, sanitizeSchema]]}
+                                        components={{
                                                 code({ node, className, children, ...props }) {
                                                     const match = /language-(\w+)/.exec(className || '');
                                                     const isInline = !match && !String(children).includes('\n');
@@ -174,13 +141,13 @@ const MessageArea = ({ messages }: { messages: Message[] }) => {
                                                         </SyntaxHighlighter>
                                                     );
                                                 },
-                                                p: ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
-                                                ul: ({ children }) => <ul className="list-disc pl-4 mb-2">{children}</ul>,
-                                                ol: ({ children }) => <ol className="list-decimal pl-4 mb-2">{children}</ol>,
+                                                p: ({ children }) => <p className="mb-4 last:mb-0">{children}</p>,
+                                                ul: ({ children }) => <ul className="list-disc pl-6 mb-4">{children}</ul>,
+                                                ol: ({ children }) => <ol className="list-decimal pl-6 mb-4">{children}</ol>,
                                                 li: ({ children }) => <li className="mb-1">{children}</li>,
-                                                h1: ({ children }) => <h1 className="text-xl font-bold mb-2">{children}</h1>,
-                                                h2: ({ children }) => <h2 className="text-lg font-bold mb-2">{children}</h2>,
-                                                h3: ({ children }) => <h3 className="text-base font-bold mb-2">{children}</h3>,
+                                                h1: ({ children }) => <h1 className="font-display text-2xl mt-6 mb-3">{children}</h1>,
+                                                h2: ({ children }) => <h2 className="font-display text-xl mt-5 mb-2">{children}</h2>,
+                                                h3: ({ children }) => <h3 className="font-display text-lg mt-4 mb-2">{children}</h3>,
                                                 a: ({ href, children }) => <a href={href} className="text-accent underline" target="_blank" rel="noopener noreferrer">{children}</a>,
                                                 table: ({ children }) => (
                                                     <div className="overflow-x-auto my-3 rounded-md border border-line">
@@ -194,17 +161,16 @@ const MessageArea = ({ messages }: { messages: Message[] }) => {
                                                 pre: ({ children }) => <>{children}</>,
                                                 blockquote: ({ children }) => <blockquote className="border-l-4 border-line pl-3 italic my-2">{children}</blockquote>,
                                             }}
-                                        >
-                                            {normalizeSpaces(message.content)}
-                                        </ReactMarkdown>
-                                    )
-                                ) : (
-                                    <span className="text-muted text-xs italic">Thinking…</span>
-                                )}
-                            </div>
+                                    >
+                                        {normalizeSpaces(message.content)}
+                                    </ReactMarkdown>
+                                </div>
+                            ) : (
+                                <Typing />
+                            )}
                         </div>
-                    </div>
-                ))}
+                    )
+                )}
             </div>
         </div>
     );

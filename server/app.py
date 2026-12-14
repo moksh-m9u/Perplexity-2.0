@@ -8,6 +8,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from config import (
     GROQ_MODEL,
     LLM_TEMPERATURE,
+    LLM_MAX_TOKENS,
+    LLM_REASONING_EFFORT,
+    SYSTEM_PROMPT,
     CORS_ORIGINS,
     CORS_ORIGIN_REGEX,
     MAX_MESSAGE_CHARS,
@@ -54,7 +57,7 @@ class State(TypedDict):
 tools = [capped_tavily_tool]
 
 # Initialize LLM with config values
-llm = ChatGroq(model=GROQ_MODEL, temperature=LLM_TEMPERATURE)
+llm = ChatGroq(model=GROQ_MODEL, temperature=LLM_TEMPERATURE, max_tokens=LLM_MAX_TOKENS, reasoning_effort=LLM_REASONING_EFFORT)
 llm_with_tools = llm.bind_tools(tools=tools)
 
 
@@ -95,7 +98,7 @@ async def model(state: State, config: RunnableConfig):
         long_term_context = format_memories_for_context(long_term_docs)
     
     # 3. Prepend system messages with memory context
-    system_messages = []
+    system_messages = [SystemMessage(content=SYSTEM_PROMPT)]
     
     if long_term_context:
         system_messages.append(SystemMessage(

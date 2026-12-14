@@ -7,44 +7,26 @@ interface InputBarProps {
 }
 
 const InputBar = ({ currentMessage, setCurrentMessage, onSubmit }: InputBarProps) => {
-
-    const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        setCurrentMessage(e.target.value)
-    }
-
     return (
-        <form onSubmit={onSubmit} className="px-4 pb-5 pt-2 bg-paper">
-            <div className="flex items-center bg-card rounded-2xl p-2 border border-line focus-within:border-accent transition-colors">
-                <button
-                    type="button"
-                    className="p-2 rounded-full text-muted hover:text-ink transition-all duration-200"
-                >
-                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                    </svg>
-                </button>
+        <form onSubmit={onSubmit} className="px-4 pb-5 pt-2">
+            <div className="flex items-center gap-2 rounded-2xl border border-line bg-card p-2.5 pl-5 shadow-[0_12px_40px_-16px_rgba(0,0,0,0.25)] transition focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/15">
                 <input
                     type="text"
-                    placeholder="Ask a research question"
+                    placeholder="Ask anything you want researched"
                     maxLength={2000}
                     value={currentMessage}
-                    onChange={handleChange}
-                    className="flex-grow px-4 py-2 bg-transparent focus:outline-none text-ink placeholder:text-muted"
+                    onChange={(e) => setCurrentMessage(e.target.value)}
+                    aria-label="Research question"
+                    className="flex-grow bg-transparent py-2.5 text-lg text-ink placeholder:text-muted focus:outline-none"
                 />
                 <button
-                    type="button"
-                    className="p-2 text-muted hover:text-ink rounded-full transition-all duration-200"
-                >
-                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"></path>
-                    </svg>
-                </button>
-                <button
                     type="submit"
-                    className="bg-accent hover:opacity-90 rounded-xl p-2.5 ml-2 transition-opacity group"
+                    disabled={!currentMessage.trim()}
+                    aria-label="Send"
+                    className="grid h-11 w-11 place-items-center rounded-xl bg-accent text-accent-ink transition-opacity hover:opacity-90 disabled:opacity-40"
                 >
-                    <svg className="w-5 h-5 text-accent-ink transform rotate-45 group-hover:scale-110 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path>
+                    <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M12 19V5M5 12l7-7 7 7" />
                     </svg>
                 </button>
             </div>
