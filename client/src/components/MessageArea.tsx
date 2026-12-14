@@ -24,11 +24,11 @@ const PremiumTypingAnimation = () => {
     return (
         <div className="flex items-center">
             <div className="flex items-center space-x-1.5">
-                <div className="w-1.5 h-1.5 bg-gray-400/70 rounded-full animate-pulse"
+                <div className="w-1.5 h-1.5 bg-gray-400/70 dark:bg-neutral-500 rounded-full animate-pulse"
                     style={{ animationDuration: "1s", animationDelay: "0ms" }}></div>
-                <div className="w-1.5 h-1.5 bg-gray-400/70 rounded-full animate-pulse"
+                <div className="w-1.5 h-1.5 bg-gray-400/70 dark:bg-neutral-500 rounded-full animate-pulse"
                     style={{ animationDuration: "1s", animationDelay: "300ms" }}></div>
-                <div className="w-1.5 h-1.5 bg-gray-400/70 rounded-full animate-pulse"
+                <div className="w-1.5 h-1.5 bg-gray-400/70 dark:bg-neutral-500 rounded-full animate-pulse"
                     style={{ animationDuration: "1s", animationDelay: "600ms" }}></div>
             </div>
         </div>
@@ -41,7 +41,7 @@ const SearchStages = ({ searchInfo }: { searchInfo?: SearchInfo }) => {
     return (
         <div className="mb-3 mt-1 relative pl-4">
             {/* Search Process UI */}
-            <div className="flex flex-col space-y-4 text-sm text-gray-700">
+            <div className="flex flex-col space-y-4 text-sm text-gray-700 dark:text-neutral-300">
                 {/* Searching Stage */}
                 {searchInfo.stages.includes('searching') && (
                     <div className="relative">
@@ -58,7 +58,7 @@ const SearchStages = ({ searchInfo }: { searchInfo?: SearchInfo }) => {
 
                             {/* Search Query in box styling */}
                             <div className="flex flex-wrap gap-2 pl-2 mt-1">
-                                <div className="bg-gray-100 text-xs px-3 py-1.5 rounded border border-gray-200 inline-flex items-center">
+                                <div className="bg-gray-100 dark:bg-neutral-800 text-xs px-3 py-1.5 rounded border border-gray-200 dark:border-neutral-700 inline-flex items-center">
                                     <svg className="w-3 h-3 mr-1.5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
                                     </svg>
@@ -84,12 +84,12 @@ const SearchStages = ({ searchInfo }: { searchInfo?: SearchInfo }) => {
                                     <div className="flex flex-wrap gap-2">
                                         {Array.isArray(searchInfo.urls) ? (
                                             searchInfo.urls.map((url: string, index: number) => (
-                                                <div key={index} className="bg-gray-100 text-xs px-3 py-1.5 rounded border border-gray-200 truncate max-w-[200px] transition-all duration-200 hover:bg-gray-50">
+                                                <div key={index} className="bg-gray-100 dark:bg-neutral-800 text-xs px-3 py-1.5 rounded border border-gray-200 dark:border-neutral-700 truncate max-w-[200px] transition-all duration-200 hover:bg-gray-50 dark:hover:bg-neutral-700">
                                                     {typeof url === 'string' ? url : JSON.stringify(url).substring(0, 30)}
                                                 </div>
                                             ))
                                         ) : (
-                                            <div className="bg-gray-100 text-xs px-3 py-1.5 rounded border border-gray-200 truncate max-w-[200px] transition-all duration-200 hover:bg-gray-50">
+                                            <div className="bg-gray-100 dark:bg-neutral-800 text-xs px-3 py-1.5 rounded border border-gray-200 dark:border-neutral-700 truncate max-w-[200px] transition-all duration-200 hover:bg-gray-50">
                                                 {String(searchInfo.urls).substring(0, 30)}
                                             </div>
                                         )}
@@ -127,7 +127,7 @@ const SearchStages = ({ searchInfo }: { searchInfo?: SearchInfo }) => {
 
 const MessageArea = ({ messages }: { messages: Message[] }) => {
     return (
-        <div className="flex-grow overflow-y-auto bg-[#FCFCF8] border-b border-gray-100" style={{ minHeight: 0 }}>
+        <div className="flex-grow overflow-y-auto bg-[#FCFCF8] dark:bg-neutral-900 border-b border-gray-100 dark:border-neutral-800" style={{ minHeight: 0 }}>
             <div className="max-w-4xl mx-auto p-6">
                 {messages.map((message) => (
                     <div key={message.id} className={`flex ${message.isUser ? 'justify-end' : 'justify-start'} mb-5`}>
@@ -141,7 +141,7 @@ const MessageArea = ({ messages }: { messages: Message[] }) => {
                             <div
                                 className={`rounded-lg py-3 px-5 ${message.isUser
                                     ? 'bg-gradient-to-br from-[#5E507F] to-[#4A3F71] text-white rounded-br-none shadow-md'
-                                    : 'bg-[#F3F3EE] text-gray-800 border border-gray-200 rounded-bl-none shadow-sm'
+                                    : 'bg-[#F3F3EE] dark:bg-neutral-800 text-gray-800 dark:text-neutral-100 border border-gray-200 dark:border-neutral-700 rounded-bl-none shadow-sm'
                                     }`}
                             >
                                 {message.isLoading ? (
@@ -160,7 +160,7 @@ const MessageArea = ({ messages }: { messages: Message[] }) => {
                                                     const match = /language-(\w+)/.exec(className || '');
                                                     const isInline = !match && !String(children).includes('\n');
                                                     return isInline ? (
-                                                        <code className="bg-gray-200 px-1.5 py-0.5 rounded text-sm font-mono" {...props}>
+                                                        <code className="bg-gray-200 dark:bg-neutral-700 px-1.5 py-0.5 rounded text-sm font-mono" {...props}>
                                                             {children}
                                                         </code>
                                                     ) : (
@@ -181,18 +181,18 @@ const MessageArea = ({ messages }: { messages: Message[] }) => {
                                                 h1: ({ children }) => <h1 className="text-xl font-bold mb-2">{children}</h1>,
                                                 h2: ({ children }) => <h2 className="text-lg font-bold mb-2">{children}</h2>,
                                                 h3: ({ children }) => <h3 className="text-base font-bold mb-2">{children}</h3>,
-                                                a: ({ href, children }) => <a href={href} className="text-teal-600 underline" target="_blank" rel="noopener noreferrer">{children}</a>,
+                                                a: ({ href, children }) => <a href={href} className="text-teal-600 dark:text-teal-400 underline" target="_blank" rel="noopener noreferrer">{children}</a>,
                                                 table: ({ children }) => (
-                                                    <div className="overflow-x-auto my-3 rounded-md border border-gray-300">
+                                                    <div className="overflow-x-auto my-3 rounded-md border border-gray-300 dark:border-neutral-600">
                                                         <table className="min-w-full border-collapse text-sm">{children}</table>
                                                     </div>
                                                 ),
-                                                thead: ({ children }) => <thead className="bg-gray-200/70">{children}</thead>,
-                                                th: ({ children }) => <th className="px-3 py-2 text-left font-semibold border-b border-gray-300 whitespace-nowrap">{children}</th>,
-                                                td: ({ children }) => <td className="px-3 py-2 align-top border-t border-gray-200 min-w-[9rem]">{children}</td>,
-                                                hr: () => <hr className="my-4 border-gray-300" />,
+                                                thead: ({ children }) => <thead className="bg-gray-200/70 dark:bg-neutral-700/70">{children}</thead>,
+                                                th: ({ children }) => <th className="px-3 py-2 text-left font-semibold border-b border-gray-300 dark:border-neutral-600 whitespace-nowrap">{children}</th>,
+                                                td: ({ children }) => <td className="px-3 py-2 align-top border-t border-gray-200 dark:border-neutral-700 min-w-[9rem]">{children}</td>,
+                                                hr: () => <hr className="my-4 border-gray-300 dark:border-neutral-600" />,
                                                 pre: ({ children }) => <>{children}</>,
-                                                blockquote: ({ children }) => <blockquote className="border-l-4 border-gray-300 pl-3 italic my-2">{children}</blockquote>,
+                                                blockquote: ({ children }) => <blockquote className="border-l-4 border-gray-300 dark:border-neutral-600 pl-3 italic my-2">{children}</blockquote>,
                                             }}
                                         >
                                             {normalizeSpaces(message.content)}
