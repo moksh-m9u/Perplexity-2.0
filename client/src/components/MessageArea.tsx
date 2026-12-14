@@ -24,11 +24,11 @@ const PremiumTypingAnimation = () => {
     return (
         <div className="flex items-center">
             <div className="flex items-center space-x-1.5">
-                <div className="w-1.5 h-1.5 bg-gray-400/70 dark:bg-neutral-500 rounded-full animate-pulse"
+                <div className="w-1.5 h-1.5 bg-muted rounded-full animate-pulse"
                     style={{ animationDuration: "1s", animationDelay: "0ms" }}></div>
-                <div className="w-1.5 h-1.5 bg-gray-400/70 dark:bg-neutral-500 rounded-full animate-pulse"
+                <div className="w-1.5 h-1.5 bg-muted rounded-full animate-pulse"
                     style={{ animationDuration: "1s", animationDelay: "300ms" }}></div>
-                <div className="w-1.5 h-1.5 bg-gray-400/70 dark:bg-neutral-500 rounded-full animate-pulse"
+                <div className="w-1.5 h-1.5 bg-muted rounded-full animate-pulse"
                     style={{ animationDuration: "1s", animationDelay: "600ms" }}></div>
             </div>
         </div>
@@ -41,16 +41,16 @@ const SearchStages = ({ searchInfo }: { searchInfo?: SearchInfo }) => {
     return (
         <div className="mb-3 mt-1 relative pl-4">
             {/* Search Process UI */}
-            <div className="flex flex-col space-y-4 text-sm text-gray-700 dark:text-neutral-300">
+            <div className="flex flex-col space-y-4 text-sm text-ink">
                 {/* Searching Stage */}
                 {searchInfo.stages.includes('searching') && (
                     <div className="relative">
                         {/* Green dot */}
-                        <div className="absolute -left-3 top-1 w-2.5 h-2.5 bg-teal-400 rounded-full z-10 shadow-sm"></div>
+                        <div className="absolute -left-3 top-1 w-2.5 h-2.5 bg-accent rounded-full z-10 shadow-sm"></div>
 
                         {/* Connecting line to next item if reading exists */}
                         {searchInfo.stages.includes('reading') && (
-                            <div className="absolute -left-[7px] top-3 w-0.5 h-[calc(100%+1rem)] bg-gradient-to-b from-teal-300 to-teal-200"></div>
+                            <div className="absolute -left-[7px] top-3 w-0.5 h-[calc(100%+1rem)] bg-gradient-to-b from-accent to-line"></div>
                         )}
 
                         <div className="flex flex-col">
@@ -58,8 +58,8 @@ const SearchStages = ({ searchInfo }: { searchInfo?: SearchInfo }) => {
 
                             {/* Search Query in box styling */}
                             <div className="flex flex-wrap gap-2 pl-2 mt-1">
-                                <div className="bg-gray-100 dark:bg-neutral-800 text-xs px-3 py-1.5 rounded border border-gray-200 dark:border-neutral-700 inline-flex items-center">
-                                    <svg className="w-3 h-3 mr-1.5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                <div className="bg-soft text-xs px-3 py-1.5 rounded border border-line inline-flex items-center">
+                                    <svg className="w-3 h-3 mr-1.5 text-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
                                     </svg>
                                     {searchInfo.query}
@@ -73,7 +73,7 @@ const SearchStages = ({ searchInfo }: { searchInfo?: SearchInfo }) => {
                 {searchInfo.stages.includes('reading') && (
                     <div className="relative">
                         {/* Green dot */}
-                        <div className="absolute -left-3 top-1 w-2.5 h-2.5 bg-teal-400 rounded-full z-10 shadow-sm"></div>
+                        <div className="absolute -left-3 top-1 w-2.5 h-2.5 bg-accent rounded-full z-10 shadow-sm"></div>
 
                         <div className="flex flex-col">
                             <span className="font-medium mb-2 ml-2">Reading</span>
@@ -84,12 +84,12 @@ const SearchStages = ({ searchInfo }: { searchInfo?: SearchInfo }) => {
                                     <div className="flex flex-wrap gap-2">
                                         {Array.isArray(searchInfo.urls) ? (
                                             searchInfo.urls.map((url: string, index: number) => (
-                                                <div key={index} className="bg-gray-100 dark:bg-neutral-800 text-xs px-3 py-1.5 rounded border border-gray-200 dark:border-neutral-700 truncate max-w-[200px] transition-all duration-200 hover:bg-gray-50 dark:hover:bg-neutral-700">
+                                                <div key={index} className="bg-soft text-xs px-3 py-1.5 rounded border border-line truncate max-w-[200px] transition-all duration-200 hover:bg-card">
                                                     {typeof url === 'string' ? url : JSON.stringify(url).substring(0, 30)}
                                                 </div>
                                             ))
                                         ) : (
-                                            <div className="bg-gray-100 dark:bg-neutral-800 text-xs px-3 py-1.5 rounded border border-gray-200 dark:border-neutral-700 truncate max-w-[200px] transition-all duration-200 hover:bg-gray-50">
+                                            <div className="bg-soft text-xs px-3 py-1.5 rounded border border-line truncate max-w-[200px] transition-all duration-200 hover:bg-card">
                                                 {String(searchInfo.urls).substring(0, 30)}
                                             </div>
                                         )}
@@ -104,7 +104,7 @@ const SearchStages = ({ searchInfo }: { searchInfo?: SearchInfo }) => {
                 {searchInfo.stages.includes('writing') && (
                     <div className="relative">
                         {/* Green dot with subtle glow effect */}
-                        <div className="absolute -left-3 top-1 w-2.5 h-2.5 bg-teal-400 rounded-full z-10 shadow-sm"></div>
+                        <div className="absolute -left-3 top-1 w-2.5 h-2.5 bg-accent rounded-full z-10 shadow-sm"></div>
                         <span className="font-medium pl-2">Writing answer</span>
                     </div>
                 )}
@@ -115,7 +115,7 @@ const SearchStages = ({ searchInfo }: { searchInfo?: SearchInfo }) => {
                         {/* Red dot over the vertical line */}
                         <div className="absolute -left-3 top-1 w-2.5 h-2.5 bg-red-400 rounded-full z-10 shadow-sm"></div>
                         <span className="font-medium">Search error</span>
-                        <div className="pl-4 text-xs text-red-500 mt-1">
+                        <div className="pl-4 text-xs text-accent mt-1">
                             {searchInfo.error || "An error occurred during search."}
                         </div>
                     </div>
@@ -127,7 +127,7 @@ const SearchStages = ({ searchInfo }: { searchInfo?: SearchInfo }) => {
 
 const MessageArea = ({ messages }: { messages: Message[] }) => {
     return (
-        <div className="flex-grow overflow-y-auto bg-[#FCFCF8] dark:bg-neutral-900 border-b border-gray-100 dark:border-neutral-800" style={{ minHeight: 0 }}>
+        <div className="flex-grow overflow-y-auto bg-paper" style={{ minHeight: 0 }}>
             <div className="max-w-4xl mx-auto p-6">
                 {messages.map((message) => (
                     <div key={message.id} className={`flex ${message.isUser ? 'justify-end' : 'justify-start'} mb-5`}>
@@ -139,9 +139,9 @@ const MessageArea = ({ messages }: { messages: Message[] }) => {
 
                             {/* Message Content */}
                             <div
-                                className={`rounded-lg py-3 px-5 ${message.isUser
-                                    ? 'bg-gradient-to-br from-[#5E507F] to-[#4A3F71] text-white rounded-br-none shadow-md'
-                                    : 'bg-[#F3F3EE] dark:bg-neutral-800 text-gray-800 dark:text-neutral-100 border border-gray-200 dark:border-neutral-700 rounded-bl-none shadow-sm'
+                                className={`rounded-xl py-3 px-5 leading-relaxed ${message.isUser
+                                    ? 'bg-ink text-paper rounded-br-none'
+                                    : 'bg-card text-ink border border-line rounded-bl-none'
                                     }`}
                             >
                                 {message.isLoading ? (
@@ -160,7 +160,7 @@ const MessageArea = ({ messages }: { messages: Message[] }) => {
                                                     const match = /language-(\w+)/.exec(className || '');
                                                     const isInline = !match && !String(children).includes('\n');
                                                     return isInline ? (
-                                                        <code className="bg-gray-200 dark:bg-neutral-700 px-1.5 py-0.5 rounded text-sm font-mono" {...props}>
+                                                        <code className="bg-soft px-1.5 py-0.5 rounded text-sm font-mono" {...props}>
                                                             {children}
                                                         </code>
                                                     ) : (
@@ -181,25 +181,25 @@ const MessageArea = ({ messages }: { messages: Message[] }) => {
                                                 h1: ({ children }) => <h1 className="text-xl font-bold mb-2">{children}</h1>,
                                                 h2: ({ children }) => <h2 className="text-lg font-bold mb-2">{children}</h2>,
                                                 h3: ({ children }) => <h3 className="text-base font-bold mb-2">{children}</h3>,
-                                                a: ({ href, children }) => <a href={href} className="text-teal-600 dark:text-teal-400 underline" target="_blank" rel="noopener noreferrer">{children}</a>,
+                                                a: ({ href, children }) => <a href={href} className="text-accent underline" target="_blank" rel="noopener noreferrer">{children}</a>,
                                                 table: ({ children }) => (
-                                                    <div className="overflow-x-auto my-3 rounded-md border border-gray-300 dark:border-neutral-600">
+                                                    <div className="overflow-x-auto my-3 rounded-md border border-line">
                                                         <table className="min-w-full border-collapse text-sm">{children}</table>
                                                     </div>
                                                 ),
-                                                thead: ({ children }) => <thead className="bg-gray-200/70 dark:bg-neutral-700/70">{children}</thead>,
-                                                th: ({ children }) => <th className="px-3 py-2 text-left font-semibold border-b border-gray-300 dark:border-neutral-600 whitespace-nowrap">{children}</th>,
-                                                td: ({ children }) => <td className="px-3 py-2 align-top border-t border-gray-200 dark:border-neutral-700 min-w-[9rem]">{children}</td>,
-                                                hr: () => <hr className="my-4 border-gray-300 dark:border-neutral-600" />,
+                                                thead: ({ children }) => <thead className="bg-soft">{children}</thead>,
+                                                th: ({ children }) => <th className="px-3 py-2 text-left font-semibold border-b border-line whitespace-nowrap">{children}</th>,
+                                                td: ({ children }) => <td className="px-3 py-2 align-top border-t border-line min-w-[9rem]">{children}</td>,
+                                                hr: () => <hr className="my-4 border-line" />,
                                                 pre: ({ children }) => <>{children}</>,
-                                                blockquote: ({ children }) => <blockquote className="border-l-4 border-gray-300 dark:border-neutral-600 pl-3 italic my-2">{children}</blockquote>,
+                                                blockquote: ({ children }) => <blockquote className="border-l-4 border-line pl-3 italic my-2">{children}</blockquote>,
                                             }}
                                         >
                                             {normalizeSpaces(message.content)}
                                         </ReactMarkdown>
                                     )
                                 ) : (
-                                    <span className="text-gray-400 text-xs italic">Waiting for response...</span>
+                                    <span className="text-muted text-xs italic">Thinking…</span>
                                 )}
                             </div>
                         </div>

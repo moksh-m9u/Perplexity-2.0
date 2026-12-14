@@ -217,10 +217,10 @@ const Home = () => {
   };
 
   return (
-    <div className="flex justify-center bg-gray-100 dark:bg-neutral-950 min-h-screen py-8 px-4">
+    <div className="flex flex-col bg-paper h-screen">
       {/* Main container with refined shadow and border */}
-      <div className="w-[70%] bg-white dark:bg-neutral-900 flex flex-col rounded-xl shadow-lg border border-gray-100 dark:border-neutral-800 overflow-hidden h-[90vh]">
-        <Header />
+      <Header />
+      <div className="flex flex-col flex-1 min-h-0 w-full max-w-3xl mx-auto">
         <MessageArea messages={messages} />
         <InputBar currentMessage={currentMessage} setCurrentMessage={setCurrentMessage} onSubmit={handleSubmit} />
       </div>

@@ -1,121 +1,122 @@
 import Link from "next/link";
 import Header from "@/components/Header";
+import AgentLoop from "@/components/AgentLoop";
 
 const GITHUB_URL = "https://github.com/moksh-m9u/Sift";
 
 const steps = [
-  {
-    n: "01",
-    title: "Search",
-    body: "Sift breaks your question into queries and searches the web, then searches again if the first pass falls short.",
-  },
-  {
-    n: "02",
-    title: "Read",
-    body: "It reads the results, weighs them against each other, and keeps track of which source said what.",
-  },
-  {
-    n: "03",
-    title: "Write",
-    body: "You get a clear answer with citations you can click, so every claim can be checked.",
-  },
+  ["01", "Plan", "The model reads your question and decides whether it already knows enough or needs evidence."],
+  ["02", "Act", "It calls a search tool with a query it wrote itself, up to three times per question."],
+  ["03", "Observe", "Results come back as context. The model weighs them and decides: search again, or write."],
+  ["04", "Answer", "The final answer streams to you token by token, with the searches it ran shown above it."],
+];
+
+const facts = [
+  ["ReAct loop", "Reason, act, observe, repeat. Built as a LangGraph state machine."],
+  ["gpt-oss-120b", "Served by Groq for fast tool calling."],
+  ["Tavily search", "Up to 15 results per call, capped at 3 calls per question."],
+  ["Streaming", "Server-sent events from FastAPI, so you watch the research happen."],
 ];
 
 export default function Landing() {
   return (
-    <div className="min-h-screen flex flex-col bg-white dark:bg-[#0a0a0a] text-gray-900 dark:text-gray-100">
+    <div className="min-h-screen flex flex-col bg-paper text-ink">
       <Header />
 
       <main className="flex-1">
-        {/* Hero */}
-        <section className="relative overflow-hidden">
-          <div className="pointer-events-none absolute inset-x-0 -top-24 h-96 bg-gradient-to-b from-[#5E507F]/15 to-transparent dark:from-[#5E507F]/25" />
-          <div className="relative mx-auto max-w-3xl px-6 pt-20 pb-16 sm:pt-28 text-center">
-            <span className="inline-flex items-center gap-2 rounded-full border border-[#4A3F71]/20 dark:border-white/10 px-3 py-1 text-xs font-medium text-[#4A3F71] dark:text-teal-400">
-              <span className="h-1.5 w-1.5 rounded-full bg-teal-400" />
-              Web-search chat agent with memory
-            </span>
-            <h1 className="mt-6 text-4xl sm:text-6xl font-bold tracking-tight">
-              Answers you can{" "}
-              <span className="text-[#4A3F71] dark:text-teal-400">check</span>.
-            </h1>
-            <p className="mt-6 text-lg text-gray-600 dark:text-gray-400 leading-relaxed">
-              Sift searches the web iteratively, cites its sources, and
-              remembers facts about you across conversations using pgvector
-              memory on Neon.
-            </p>
-            <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-3">
-              <Link
-                href="/chat"
-                className="w-full sm:w-auto rounded-xl bg-gradient-to-r from-[#4A3F71] to-[#5E507F] px-8 py-3.5 text-base font-semibold text-white shadow-lg shadow-[#4A3F71]/30 hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0a0a0a] transition"
-              >
-                Try Sift
-              </Link>
-              <a
-                href={GITHUB_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full sm:w-auto rounded-xl border border-gray-300 dark:border-white/15 px-8 py-3.5 text-base font-medium hover:bg-gray-50 dark:hover:bg-white/5 transition"
-              >
-                View on GitHub
-              </a>
-            </div>
+        <section className="mx-auto max-w-5xl px-6 pt-16 pb-14 sm:pt-24">
+          <p className="font-mono text-[11px] uppercase tracking-widest text-muted">
+            <span className="inline-block h-1.5 w-1.5 rounded-full bg-accent mr-2 align-middle" />
+            An agentic research tool
+          </p>
+          <h1 className="mt-6 font-serif text-5xl sm:text-7xl leading-[1.02] tracking-tight">
+            Research that
+            <br />
+            <em className="text-accent">keeps digging.</em>
+          </h1>
+          <p className="mt-7 max-w-xl text-lg leading-relaxed text-muted">
+            Sift does not stop at one search. It plans a query, reads what comes
+            back, notices what is missing and searches again, then writes the
+            answer once it has enough evidence.
+          </p>
+          <div className="mt-9 flex flex-wrap items-center gap-3">
+            <Link
+              href="/chat"
+              className="rounded-full bg-ink px-7 py-3 text-sm font-medium text-paper hover:opacity-90 transition-opacity focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
+            >
+              Start researching ↗
+            </Link>
+            <a
+              href={GITHUB_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded-full border border-line px-7 py-3 text-sm hover:border-ink transition-colors"
+            >
+              Source on GitHub
+            </a>
           </div>
         </section>
 
-        {/* How it works */}
-        <section className="mx-auto max-w-5xl px-6 py-16">
-          <h2 className="text-center text-2xl sm:text-3xl font-bold tracking-tight">
-            How it works
-          </h2>
-          <div className="mt-10 grid gap-5 md:grid-cols-3">
-            {steps.map((s) => (
-              <div
-                key={s.n}
-                className="rounded-2xl border border-gray-200 dark:border-white/10 bg-gray-50/60 dark:bg-white/[0.03] p-6"
-              >
-                <div className="font-mono text-sm text-[#5E507F] dark:text-teal-400">
-                  {s.n}
-                </div>
-                <h3 className="mt-2 text-xl font-semibold">{s.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-gray-600 dark:text-gray-400">
-                  {s.body}
-                </p>
+        <section className="mx-auto max-w-5xl px-6 py-12 border-t border-line">
+          <div className="flex items-baseline justify-between">
+            <h2 className="font-serif text-3xl sm:text-4xl tracking-tight">The loop</h2>
+            <span className="font-mono text-[11px] uppercase tracking-widest text-muted">
+              Core architecture
+            </span>
+          </div>
+          <p className="mt-3 max-w-2xl text-muted leading-relaxed">
+            One model, one tool, one loop. The interesting part is the decision
+            at the bottom: after every observation the agent chooses whether to
+            search again or answer.
+          </p>
+          <div className="mt-8 rounded-2xl border border-line bg-card p-4 sm:p-8">
+            <AgentLoop />
+          </div>
+
+          <div className="mt-10 grid gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
+            {steps.map(([n, t, b]) => (
+              <div key={n} className="bg-paper p-6">
+                <div className="font-mono text-[11px] tracking-widest text-accent">{n}</div>
+                <h3 className="mt-2 font-serif text-2xl">{t}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-muted">{b}</p>
               </div>
             ))}
           </div>
-
-          <div className="mt-5 rounded-2xl border border-[#4A3F71]/25 dark:border-teal-400/25 bg-[#4A3F71]/5 dark:bg-teal-400/5 p-6 sm:p-8">
-            <div className="font-mono text-sm text-[#5E507F] dark:text-teal-400">
-              + Memory
-            </div>
-            <h3 className="mt-2 text-xl font-semibold">It remembers you</h3>
-            <p className="mt-2 text-sm leading-relaxed text-gray-600 dark:text-gray-400 max-w-2xl">
-              Facts you share are embedded and stored in Postgres with
-              pgvector on Neon. On later questions Sift recalls the relevant
-              ones, so answers fit you without repeating yourself.
-            </p>
-          </div>
         </section>
 
-        {/* CTA */}
-        <section className="mx-auto max-w-3xl px-6 pb-20 text-center">
-          <h2 className="text-2xl font-bold tracking-tight">Ask it something.</h2>
-          <Link
-            href="/chat"
-            className="mt-6 inline-block rounded-xl bg-gradient-to-r from-[#4A3F71] to-[#5E507F] px-8 py-3.5 text-base font-semibold text-white shadow-lg shadow-[#4A3F71]/30 hover:brightness-110 transition"
-          >
-            Try Sift
-          </Link>
+        <section className="mx-auto max-w-5xl px-6 py-12 border-t border-line">
+          <h2 className="font-serif text-3xl sm:text-4xl tracking-tight">Under the hood</h2>
+          <dl className="mt-8 grid gap-6 sm:grid-cols-2">
+            {facts.map(([t, b]) => (
+              <div key={t} className="border-l-2 border-accent pl-4">
+                <dt className="font-mono text-xs uppercase tracking-widest">{t}</dt>
+                <dd className="mt-1 text-sm leading-relaxed text-muted">{b}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+
+        <section className="mx-auto max-w-5xl px-6 pt-6 pb-24">
+          <div className="rounded-2xl border border-line bg-soft px-8 py-12 text-center">
+            <h2 className="font-serif text-3xl sm:text-4xl tracking-tight">
+              Ask it something <em className="text-accent">hard.</em>
+            </h2>
+            <Link
+              href="/chat"
+              className="mt-6 inline-block rounded-full bg-ink px-7 py-3 text-sm font-medium text-paper hover:opacity-90 transition-opacity"
+            >
+              Start researching ↗
+            </Link>
+          </div>
         </section>
       </main>
 
-      <footer className="border-t border-gray-200 dark:border-white/10">
-        <div className="mx-auto flex max-w-5xl flex-col sm:flex-row items-center justify-between gap-2 px-6 py-6 text-sm text-gray-500 dark:text-gray-400">
-          <span>Sift. Search, cite, remember.</span>
+      <footer className="border-t border-line">
+        <div className="mx-auto flex max-w-5xl flex-col sm:flex-row items-center justify-between gap-2 px-6 py-6 font-mono text-[11px] uppercase tracking-widest text-muted">
+          <span>Sift, an ongoing experiment by Moksh</span>
           <div className="flex gap-5">
-            <Link href="/chat" className="hover:text-[#4A3F71] dark:hover:text-teal-400">Chat</Link>
-            <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" className="hover:text-[#4A3F71] dark:hover:text-teal-400">GitHub</a>
+            <Link href="/chat" className="hover:text-ink">Research</Link>
+            <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" className="hover:text-ink">GitHub</a>
           </div>
         </div>
       </footer>

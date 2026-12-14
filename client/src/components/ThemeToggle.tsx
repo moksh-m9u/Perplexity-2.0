@@ -22,7 +22,7 @@ const ThemeToggle = () => {
             onClick={toggle}
             aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
             title={dark ? "Light mode" : "Dark mode"}
-            className="ml-2 text-white/80 hover:text-white hover:bg-white/10 rounded-lg px-3 py-2 text-sm transition-all duration-200"
+            className="ml-2 text-muted hover:text-ink rounded-full border border-line w-8 h-8 text-sm transition-colors"
         >
             {dark ? "☀" : "☾"}
         </button>
