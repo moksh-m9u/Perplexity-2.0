@@ -2,6 +2,7 @@ import Link from "next/link";
 import Header from "@/components/Header";
 import AgentLoop from "@/components/AgentLoop";
 import MagneticLink from "@/components/MagneticLink";
+import ReactTrace from "@/components/ReactTrace";
 import HeroTrace from "@/components/HeroTrace";
 
 const GITHUB_URL = "https://github.com/moksh-m9u/Sift";
@@ -168,22 +169,7 @@ export default function Landing() {
                     <p className="mt-4 max-w-lg text-[17px] leading-relaxed text-muted">{react.use}</p>
                     <Link2 id={react.id} />
                   </div>
-                  <div className="rounded-xl border border-line bg-paper p-4 font-mono text-[13px] leading-relaxed" aria-label="Illustrative ReAct trace">
-                    {[
-                      ["Thought", "I need current figures, so I should search."],
-                      ["Act", "search(\"pgvector vs dedicated vector db\")"],
-                      ["Observe", "15 results. Nothing on write throughput."],
-                      ["Thought", "Not enough. Search once more."],
-                      ["Act", "search(\"pgvector write throughput\")"],
-                      ["Answer", "Enough evidence. Write it up."],
-                    ].map(([k, v], i) => (
-                      <div key={i} className="flex gap-3 border-b border-line py-2 last:border-0">
-                        <span className={`w-16 shrink-0 uppercase tracking-wider ${k === "Act" ? "text-accent" : k === "Answer" ? "text-ink" : "text-muted"}`}>{k}</span>
-                        <span className="text-ink">{v}</span>
-                      </div>
-                    ))}
-                    <div className="pt-2 text-[11px] uppercase tracking-widest text-muted">Illustrative</div>
-                  </div>
+                  <ReactTrace />
                 </a>
 
                 {rest.map((p, i) => (
