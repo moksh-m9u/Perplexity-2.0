@@ -243,43 +243,86 @@ const LoopBoard = () => {
 }
 
 
-const STEPS: { id: IconId; title: string; sub: string; note?: string; memory?: string; accent?: boolean }[] = [
-    { id: "q", title: "Question", sub: "USER" },
-    { id: "m", title: "Model", sub: "GPT-OSS-120B · PLAN", memory: "Recalls and saves facts in Memory · pgvector + entity state", accent: true },
-    { id: "s", title: "Search tool", sub: "TAVILY · MAX 3 PER TURN", note: "Needs evidence" },
-    { id: "o", title: "Observe", sub: "RESULTS → CONTEXT", note: "Search again? Loops back to the model" },
-    { id: "a", title: "Answer", sub: "STREAMED", note: "Enough evidence" },
+// Phones get a vertical layout of the same diagram (the board needs ~900px). Same boxes,
+// icons and curved, animated arrows; it is just laid out top to bottom and is not draggable.
+const MW = 360
+const MH = 600
+const MNODES: { id: IconId; x: number; y: number; w: number; h: number; title: string; sub: string; accent?: boolean }[] = [
+    { id: "q", x: 30, y: 8, w: 160, h: 56, title: "Question", sub: "USER" },
+    { id: "k", x: 202, y: 8, w: 128, h: 56, title: "Memory", sub: "PGVECTOR" },
+    { id: "m", x: 30, y: 118, w: 300, h: 72, title: "Model", sub: "GPT-OSS-120B · PLAN", accent: true },
+    { id: "s", x: 30, y: 262, w: 170, h: 56, title: "Search tool", sub: "TAVILY · MAX 3" },
+    { id: "o", x: 30, y: 386, w: 170, h: 56, title: "Observe", sub: "RESULTS → CONTEXT" },
+    { id: "a", x: 30, y: 520, w: 300, h: 56, title: "Answer", sub: "STREAMED" },
+]
+const MEDGES: { d: string; accent?: boolean; dashed?: boolean; both?: boolean }[] = [
+    { d: "M115 64 L115 118" },
+    { d: "M272 118 L272 64", both: true },
+    { d: "M115 190 L115 262", accent: true },
+    { d: "M115 318 L115 386" },
+    { d: "M200 414 C 362 414, 366 154, 330 154", accent: true, dashed: true },
+    { d: "M30 154 C 2 154, 2 548, 30 548" },
+]
+const MLABELS: { x: number; y: number; t: string[]; end?: boolean; accent?: boolean }[] = [
+    { x: 262, y: 94, t: ["RECALL · SAVE"], end: true },
+    { x: 125, y: 228, t: ["NEEDS", "EVIDENCE"], accent: true },
+    { x: 252, y: 304, t: ["SEARCH AGAIN?"], accent: true },
+    { x: 44, y: 482, t: ["ENOUGH EVIDENCE"] },
 ]
 
-// Phones get a vertical flow instead of the draggable board: the board needs ~900px.
 function LoopStack() {
     return (
-        <ol className="rounded-2xl border border-line bg-card p-4"
-            style={{ backgroundImage: "radial-gradient(var(--line) 1.2px, transparent 1.2px)", backgroundSize: "22px 22px" }}>
-            {STEPS.map((st, i) => (
-                <li key={st.id} className="relative">
-                    {st.note && (
-                        <div className="flex items-center gap-2 py-2 pl-[22px]">
-                            <span className="h-5 w-px bg-line" />
-                            <span className={`font-mono text-[10px] uppercase tracking-[0.08em] ${st.accent ? "text-accent" : "text-muted"}`}>
-                                ↓ {st.note}
-                            </span>
-                        </div>
-                    )}
-                    {!st.note && i > 0 && <div className="ml-[22px] h-4 w-px bg-line" />}
-                    <div className={`flex items-center gap-3 rounded-[10px] border bg-card px-3 py-2.5 shadow-[3px_5px_0_rgba(0,0,0,0.06)] ${st.accent ? "border-accent" : "border-ink/80"}`}>
-                        <span className={`grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[9px] ${st.accent ? "bg-accent text-[var(--accent-ink)]" : "bg-soft text-ink"}`}>
-                            <svg viewBox="0 0 24 24" className="h-[20px] w-[20px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{ICONS[st.id]}</svg>
-                        </span>
-                        <span>
-                            <span className="block text-[15px] font-semibold leading-tight tracking-tight text-ink">{st.title}</span>
-                            <span className="block font-mono text-[9.5px] tracking-[0.06em] text-muted">{st.sub}</span>
-                            {st.memory && <span className="mt-1.5 block font-mono text-[9.5px] leading-snug tracking-[0.04em] text-accent">{st.memory}</span>}
-                        </span>
-                    </div>
-                </li>
-            ))}
-        </ol>
+        <div className="rounded-2xl border border-line bg-card"
+             style={{ backgroundImage: "radial-gradient(var(--line) 1.2px, transparent 1.2px)", backgroundSize: "22px 22px" }}>
+            <svg viewBox={`0 0 ${MW} ${MH}`} className="block h-auto w-full select-none" role="img"
+                 aria-label="Agent loop diagram. A question goes to the model, which reads and writes memory. The model either searches, observes the results and loops back, or writes the streamed answer.">
+                <defs>
+                    <marker id="marr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                        <path d="M0 0L10 5L0 10z" fill="var(--muted)" />
+                    </marker>
+                    <marker id="marrA" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                        <path d="M0 0L10 5L0 10z" fill="var(--accent)" />
+                    </marker>
+                </defs>
+                {MEDGES.map((e, i) => {
+                    const col = e.accent ? "var(--accent)" : "var(--muted)"
+                    return (
+                        <g key={i}>
+                            <path d={e.d} fill="none" stroke={col} strokeWidth={1.6} strokeLinecap="round"
+                                  strokeDasharray={e.dashed ? "7 6" : undefined}
+                                  markerEnd={e.accent ? "url(#marrA)" : "url(#marr)"}
+                                  markerStart={e.both ? "url(#marr)" : undefined} />
+                            <circle r={3.2} fill={col} opacity={0.9} className="motion-reduce:hidden">
+                                <animateMotion dur={`${3.2 + i * 0.35}s`} repeatCount="indefinite" begin={`${i * 0.6}s`} path={e.d} />
+                            </circle>
+                        </g>
+                    )
+                })}
+                {MLABELS.map((l, i) => (
+                    <text key={i} x={l.x} y={l.y} textAnchor={l.end ? "end" : "start"} fontSize="9.5" fill={l.accent ? "var(--accent)" : "var(--muted)"}
+                          fontFamily="var(--font-geist-mono), monospace" letterSpacing="0.8"
+                          style={{ paintOrder: "stroke", stroke: "var(--card)", strokeWidth: 5 }}>
+                        {l.t.map((line, j) => <tspan key={j} x={l.x} dy={j === 0 ? 0 : 12}>{line}</tspan>)}
+                    </text>
+                ))}
+                {MNODES.map((n) => (
+                    <g key={n.id}>
+                        <rect x={n.x + 3} y={n.y + 5} width={n.w} height={n.h} rx={10} fill="var(--ink)" opacity={0.08} />
+                        <rect x={n.x} y={n.y} width={n.w} height={n.h} rx={10} fill="var(--card)"
+                              stroke={n.accent ? "var(--accent)" : "var(--ink)"} strokeWidth={n.accent ? 1.8 : 1.2} />
+                        <rect x={n.x + 12} y={n.y + n.h / 2 - 17} width={34} height={34} rx={9} fill={n.accent ? "var(--accent)" : "var(--soft)"} />
+                        <g transform={`translate(${n.x + 19} ${n.y + n.h / 2 - 10}) scale(0.83)`} fill="none"
+                           stroke={n.accent ? "var(--accent-ink)" : "var(--ink)"} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                            {ICONS[n.id]}
+                        </g>
+                        <text x={n.x + 56} y={n.y + n.h / 2 - 1} fontSize="16" fontWeight={600} fill="var(--ink)" letterSpacing="-0.5"
+                              fontFamily="var(--font-geist-sans), Arial, sans-serif">{n.title}</text>
+                        <text x={n.x + 56} y={n.y + n.h / 2 + 14} fontSize="9" fill="var(--muted)"
+                              fontFamily="var(--font-geist-mono), monospace" letterSpacing="0.6">{n.sub}</text>
+                    </g>
+                ))}
+            </svg>
+        </div>
     )
 }
 

@@ -82,16 +82,27 @@ const Steps = ({ info, active }: { info?: SearchInfo; active: boolean }) => {
     );
 };
 
-const MessageArea = ({ messages }: { messages: Message[] }) => {
+const MessageArea = ({ messages, compact = false }: { messages: Message[]; compact?: boolean }) => {
     const boxRef = React.useRef<HTMLDivElement>(null);
     const stick = React.useRef(true);
+    const touching = React.useRef(false);
     const lastCount = React.useRef(0);
-    // Follow the stream only while the reader is at the bottom. Scrolling up to read
-    // pauses it; scrolling back to the bottom resumes it. A new question always jumps down.
+    const near = () => {
+        const el = boxRef.current;
+        return !el || el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+    };
+    // Follow the stream only while the reader is at the bottom. Any upward gesture (finger
+    // drag, wheel, arrow keys) pauses it at once, so the stream never fights a scroll in
+    // progress; getting back to the bottom resumes it. A new question always jumps down.
+    const pause = () => { stick.current = false; };
     const onScroll = () => {
         const el = boxRef.current;
-        if (el) stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+        if (!el) return;
+        if (near()) stick.current = true;
+        else if (el.scrollHeight - el.scrollTop - el.clientHeight > 160) stick.current = false;
     };
+    const onTouchStart = () => { touching.current = true; };
+    const onTouchEnd = () => { touching.current = false; stick.current = near(); };
     React.useEffect(() => {
         const el = boxRef.current;
         if (!el) return;
@@ -99,15 +110,20 @@ const MessageArea = ({ messages }: { messages: Message[] }) => {
             if (messages[messages.length - 1]?.isUser || messages.length === 2) stick.current = true;
             lastCount.current = messages.length;
         }
-        if (stick.current) el.scrollTop = el.scrollHeight;
+        // Never move the scroll position under a finger that is still down.
+        if (stick.current && !touching.current) el.scrollTop = el.scrollHeight;
     }, [messages]);
 
     return (
-        <div ref={boxRef} onScroll={onScroll} className="relative flex-grow overflow-y-auto" style={{ minHeight: 0 }}>
-            <div className="mx-auto w-full max-w-3xl px-5 pt-8 pb-6">
+        <div ref={boxRef} onScroll={onScroll}
+             onTouchStart={onTouchStart} onTouchMove={pause} onTouchEnd={onTouchEnd} onTouchCancel={onTouchEnd}
+             onWheel={(e) => { if (e.deltaY < 0) pause(); }}
+             onKeyDown={(e) => { if (['ArrowUp', 'PageUp', 'Home'].includes(e.key)) pause(); }}
+             className="relative flex-grow overflow-y-auto" style={{ minHeight: 0 }}>
+            <div className={`mx-auto w-full max-w-3xl ${compact ? "px-4 pt-5 pb-4" : "px-5 pt-8 pb-6"}`}>
                 {messages.map((message) =>
                     message.isUser ? (
-                        <h2 key={message.id} className="mt-10 mb-6 border-t border-line pt-8 font-display text-3xl sm:text-4xl leading-tight tracking-tight text-ink first:mt-0 first:border-0 first:pt-0">
+                        <h2 key={message.id} className={`mt-10 mb-6 border-t border-line pt-8 font-display ${compact ? "text-2xl" : "text-3xl sm:text-4xl"} leading-tight tracking-tight text-ink first:mt-0 first:border-0 first:pt-0`}>
                             {message.content}
                         </h2>
                     ) : (
@@ -116,7 +132,7 @@ const MessageArea = ({ messages }: { messages: Message[] }) => {
                             {message.isLoading ? (
                                 <Typing />
                             ) : message.content ? (
-                                <div className="text-[17px] leading-[1.75] text-ink">
+                                <div className={`${compact ? "text-[15px] leading-[1.7]" : "text-[17px] leading-[1.75]"} text-ink`}>
                                     <ReactMarkdown
                                         // Tables need GFM. Raw HTML (the model writes <br> inside table cells)
                                         // is parsed and then sanitized, so scripts and event handlers are dropped.

@@ -117,8 +117,8 @@ export default function HeroTrace() {
 
     return (
         <div className="overflow-hidden rounded-2xl border border-line bg-card shadow-[0_30px_80px_-30px_rgba(0,0,0,0.35)]" aria-label="Illustration of a Sift research run. You can type your own question in the box.">
-            <div className="flex items-center gap-3 border-b border-line bg-soft px-4 py-3">
-                <div className="flex gap-1.5" aria-hidden="true">
+            <div className="flex items-center gap-3 border-b border-line bg-soft px-3 py-2.5 sm:px-4 sm:py-3">
+                <div className="hidden gap-1.5 sm:flex" aria-hidden="true">
                     <span className="h-3 w-3 rounded-full bg-line" />
                     <span className="h-3 w-3 rounded-full bg-line" />
                     <span className="h-3 w-3 rounded-full bg-line" />
@@ -128,7 +128,7 @@ export default function HeroTrace() {
 
             {/* Same screens as /chat. The InputBar stays in one place in the tree so it keeps
                 focus while the script switches between the prompt screen and the answer. */}
-            <div className="relative flex h-[540px] flex-col bg-paper">
+            <div className="relative flex h-[560px] flex-col bg-paper sm:h-[540px]">
                 {empty ? (
                     <div className="relative flex flex-1 flex-col justify-end px-2 pb-1">
                         <div className="glow pointer-events-none absolute inset-x-0 top-0 h-[220px]" />
@@ -137,13 +137,13 @@ export default function HeroTrace() {
                                 <span className="h-2 w-2 rounded-full bg-accent" />
                                 Agentic research
                             </p>
-                            <h3 className="mt-4 text-center font-display text-3xl leading-[1.05] text-ink text-balance">
+                            <h3 className="mt-4 text-center font-display text-[28px] sm:text-3xl leading-[1.05] text-ink text-balance">
                                 What do you want to <em className="text-accent">dig into?</em>
                             </h3>
                         </div>
                     </div>
                 ) : (
-                    <MessageArea messages={messages} />
+                    <MessageArea messages={messages} compact />
                 )}
                 <div className="mx-auto w-full max-w-xl shrink-0">
                     <InputBar
@@ -154,11 +154,11 @@ export default function HeroTrace() {
                 </div>
                 {empty ? (
                     <div className="mx-auto w-full max-w-xl flex-1 px-4 pb-2">
-                        <div className="grid grid-cols-3 gap-2">
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                             {SUGGESTIONS.map((q, i) => (
-                                <button key={q} type="button" onClick={() => go(q)} className="flex flex-col items-start rounded-xl border border-line bg-card p-3 text-left shadow-sm transition hover:border-accent">
-                                    <span className="rounded-full bg-accent/10 px-2 py-0.5 text-[11px] font-semibold text-accent">Try {i + 1}</span>
-                                    <span className="mt-2 text-[12.5px] font-medium leading-snug text-ink">{q}</span>
+                                <button key={q} type="button" onClick={() => go(q)} className="flex items-center gap-3 rounded-xl border border-line bg-card px-3 py-2.5 text-left shadow-sm transition hover:border-accent sm:flex-col sm:items-start sm:gap-0 sm:p-3">
+                                    <span className="shrink-0 rounded-full bg-accent/10 px-2 py-0.5 text-[11px] font-semibold text-accent">Try {i + 1}</span>
+                                    <span className="text-[12.5px] font-medium leading-snug text-ink sm:mt-2">{q}</span>
                                 </button>
                             ))}
                         </div>
