@@ -8,11 +8,11 @@ interface InputBarProps {
 
 const InputBar = ({ currentMessage, setCurrentMessage, onSubmit }: InputBarProps) => {
     return (
-        <form onSubmit={onSubmit} className="px-4 pb-5 pt-2">
+        <form onSubmit={onSubmit} className="px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2">
             <div className="flex items-center gap-2 rounded-2xl border border-line bg-card p-2.5 pl-5 shadow-[0_12px_40px_-16px_rgba(0,0,0,0.25)] transition focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/15">
                 <input
                     type="text"
-                    placeholder="Ask anything you want researched"
+                    placeholder="Ask a research question"
                     maxLength={2000}
                     value={currentMessage}
                     onChange={(e) => setCurrentMessage(e.target.value)}

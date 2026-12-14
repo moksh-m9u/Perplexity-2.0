@@ -80,7 +80,7 @@ function connect(a: Node, b: Node, used: Set<string>, ida: string, idb: string, 
 const bez = (t: number, a: number, b: number, c: number, d: number) =>
     (1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t * t * c + t ** 3 * d
 
-const AgentLoop = () => {
+const LoopBoard = () => {
     const [nodes, setNodes] = useState(START)
     const [active, setActive] = useState<NodeId | null>(null)
     const [moved, setMoved] = useState(false)
@@ -241,5 +241,53 @@ const AgentLoop = () => {
         </div>
     )
 }
+
+
+const STEPS: { id: IconId; title: string; sub: string; note?: string; memory?: string; accent?: boolean }[] = [
+    { id: "q", title: "Question", sub: "USER" },
+    { id: "m", title: "Model", sub: "GPT-OSS-120B · PLAN", memory: "Recalls and saves facts in Memory · pgvector + entity state", accent: true },
+    { id: "s", title: "Search tool", sub: "TAVILY · MAX 3 PER TURN", note: "Needs evidence" },
+    { id: "o", title: "Observe", sub: "RESULTS → CONTEXT", note: "Search again? Loops back to the model" },
+    { id: "a", title: "Answer", sub: "STREAMED", note: "Enough evidence" },
+]
+
+// Phones get a vertical flow instead of the draggable board: the board needs ~900px.
+function LoopStack() {
+    return (
+        <ol className="rounded-2xl border border-line bg-card p-4"
+            style={{ backgroundImage: "radial-gradient(var(--line) 1.2px, transparent 1.2px)", backgroundSize: "22px 22px" }}>
+            {STEPS.map((st, i) => (
+                <li key={st.id} className="relative">
+                    {st.note && (
+                        <div className="flex items-center gap-2 py-2 pl-[22px]">
+                            <span className="h-5 w-px bg-line" />
+                            <span className={`font-mono text-[10px] uppercase tracking-[0.08em] ${st.accent ? "text-accent" : "text-muted"}`}>
+                                ↓ {st.note}
+                            </span>
+                        </div>
+                    )}
+                    {!st.note && i > 0 && <div className="ml-[22px] h-4 w-px bg-line" />}
+                    <div className={`flex items-center gap-3 rounded-[10px] border bg-card px-3 py-2.5 shadow-[3px_5px_0_rgba(0,0,0,0.06)] ${st.accent ? "border-accent" : "border-ink/80"}`}>
+                        <span className={`grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[9px] ${st.accent ? "bg-accent text-[var(--accent-ink)]" : "bg-soft text-ink"}`}>
+                            <svg viewBox="0 0 24 24" className="h-[20px] w-[20px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{ICONS[st.id]}</svg>
+                        </span>
+                        <span>
+                            <span className="block text-[15px] font-semibold leading-tight tracking-tight text-ink">{st.title}</span>
+                            <span className="block font-mono text-[9.5px] tracking-[0.06em] text-muted">{st.sub}</span>
+                            {st.memory && <span className="mt-1.5 block font-mono text-[9.5px] leading-snug tracking-[0.04em] text-accent">{st.memory}</span>}
+                        </span>
+                    </div>
+                </li>
+            ))}
+        </ol>
+    )
+}
+
+const AgentLoop = () => (
+    <>
+        <div className="sm:hidden"><LoopStack /></div>
+        <div className="hidden sm:block"><LoopBoard /></div>
+    </>
+)
 
 export default AgentLoop

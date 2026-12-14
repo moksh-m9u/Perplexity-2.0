@@ -232,7 +232,7 @@ export default function Landing() {
           </nav>
         </div>
         <div className="border-t border-line">
-          <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-6 py-5 text-sm text-muted sm:flex-row">
+          <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-2 sm:items-center px-6 py-5 text-sm text-muted sm:flex-row">
             <span>© 2026 Moksh. Built with Next.js, FastAPI and LangGraph.</span>
             <span className="font-mono text-xs uppercase tracking-widest">Open source</span>
           </div>

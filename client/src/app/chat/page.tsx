@@ -231,7 +231,7 @@ const Home = () => {
   const empty = messages.length === 0;
 
   return (
-    <div className="relative flex flex-col h-screen bg-paper">
+    <div className="relative flex flex-col h-dvh bg-paper">
       <Header />
       {/* Same grid and glow as the empty screen, kept behind the conversation. */}
       <div className="bg-grid pointer-events-none absolute inset-x-0 top-[72px] bottom-0" aria-hidden="true" />
